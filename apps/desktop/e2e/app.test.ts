@@ -1,0 +1,198 @@
+// End-to-end: the real Electron app, first-run settings, a thread with an approval, against the fake provider.
+// Run with `pnpm --filter @anvil/desktop e2e` (builds first). Screenshots go to $E2E_SHOTS or the temp dir.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { _electron } from "playwright-core";
+import { startFakeProvider } from "@anvil/fake-provider";
+
+const APP = join(import.meta.dirname, "..");
+const SHOTS = process.env.E2E_SHOTS ?? join(tmpdir(), "anvil-e2e-shots");
+
+/** Wide windows show Changes as a side panel; narrow ones as a tab. */
+async function openChanges(page: import("playwright-core").Page) {
+  const tab = page.getByRole("tab", { name: /Changes/ });
+  if (await tab.count()) await tab.click();
+}
+
+test("first run -> settings -> thread with approval -> changes", { timeout: 120_000 }, async (t) => {
+  mkdirSync(SHOTS, { recursive: true });
+  const fp = await startFakeProvider({ apiKey: "sk-e2e", script: [
+    { reasoning: "I'll create the file, then check node.", toolCalls: [{ name: "update_plan", arguments: { plan: [
+      { step: "Create hello.txt", status: "in_progress" }, { step: "Check node works", status: "pending" }] } }] },
+    { toolCalls: [{ name: "apply_patch", arguments: { patch: "*** Begin Patch\n*** Add File: hello.txt\n+Hello from Anvil\n+second line\n*** End Patch" } }] },
+    { toolCalls: [{ name: "shell", arguments: { command: "node -p 6*7", justification: "Confirm Node.js runs in this project" } }] },
+    { text: "Created **hello.txt** and checked Node:\n\n- `node -p 6*7` printed `42`\n- the file has two lines" },
+    { toolCalls: [{ name: "ping", arguments: { value: "pong" } }] }, // Settings -> Test connection
+  ] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const ws = mkdtempSync(join(tmpdir(), "anvil-e2e-ws-"));
+
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP],
+    env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+  }, ws);
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  // First run lands on Settings.
+  await page.getByRole("heading", { name: "Model provider" }).waitFor();
+  await page.getByPlaceholder("mygateway").fill("fake");
+  await page.getByPlaceholder("My Gateway").fill("Fake gateway");
+  await page.getByPlaceholder("https://llm.example.com/v1").fill(fp.url);
+  await page.locator('input[type="password"]').fill("sk-e2e");
+  await page.getByPlaceholder("model id").fill("fake-model");
+  await page.getByPlaceholder("128000").fill("128000");
+  await page.screenshot({ path: join(SHOTS, "1-settings.png") });
+  await page.getByRole("button", { name: "Save" }).click();
+
+  // Saving a key restarts the core and reloads the window.
+  await page.getByRole("heading", { name: "Start a thread" }).waitFor({ timeout: 20_000 });
+  const secrets = readFileSync(join(home, "secrets.json"), "utf8");
+  assert.ok(!secrets.includes("sk-e2e"), "the key is stored encrypted");
+  assert.match(readFileSync(join(home, "config.toml"), "utf8"), /api_key_ref = "app:fake"/);
+
+  await page.getByRole("button", { name: "Open folder…" }).click();
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Create hello.txt with a greeting, then check that node works.");
+  await box.press("Enter");
+
+  await page.getByRole("heading", { name: "Run this command?" }).waitFor({ timeout: 20_000 });
+  await page.screenshot({ path: join(SHOTS, "2-approval.png") });
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+
+  await page.getByText("the file has two lines").waitFor({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Stop" }).waitFor({ state: "detached" });
+  await page.screenshot({ path: join(SHOTS, "3-done.png") });
+  assert.equal(readFileSync(join(ws, "hello.txt"), "utf8"), "Hello from Anvil\nsecond line\n");
+  await page.getByText("exit 0").waitFor();
+
+  await openChanges(page);
+  await page.getByRole("complementary", { name: "Changes" }).locator("[data-path]", { hasText: "hello.txt" }).waitFor();
+  await page.screenshot({ path: join(SHOTS, "4-changes.png") });
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await page.getByText(/Connected in \d+ ms/).waitFor({ timeout: 20_000 });
+  await page.screenshot({ path: join(SHOTS, "5-test-connection.png") });
+
+  // Restart: history survives.
+  await page.reload();
+  await page.getByRole("button", { name: /Create hello.txt/ }).click();
+  await page.getByText("the file has two lines").waitFor();
+  assert.ok(existsSync(join(home, "sessions")));
+});
+
+test("worktree thread with an MCP tool approval, apply to repo, MCP status in settings", { timeout: 120_000 }, async (t) => {
+  const { execFileSync } = await import("node:child_process");
+  const { writeFileSync } = await import("node:fs");
+  const repo = mkdtempSync(join(tmpdir(), "anvil-e2e-repo-"));
+  const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo });
+  g("init", "-q");
+  writeFileSync(join(repo, "README.md"), "# demo\n");
+  g("add", "-A");
+  g("commit", "-qm", "init");
+
+  const fp = await startFakeProvider({ script: [
+    { toolCalls: [{ name: "mcp__calc__write_note", arguments: { text: "remember the milk" } }] },
+    { toolCalls: [{ name: "apply_patch", arguments: { patch: "*** Begin Patch\n*** Update File: README.md\n # demo\n+\n+Built in a worktree.\n*** End Patch" } }] },
+    { text: "Saved a note and updated **README.md** on the worktree branch." },
+  ] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const fixture = join(import.meta.dirname, "../../../packages/core/test/fixtures/mcp-server.ts");
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n` +
+    `[mcp_servers.calc]\ncommand = ${JSON.stringify(process.execPath)}\nargs = [${JSON.stringify(fixture)}]\n`);
+
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+  }, repo);
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  await page.getByText("Work in a separate git worktree").click();
+  await page.getByRole("button", { name: "Open folder…" }).click();
+  await page.getByText(/^anvil\/th_/).first().waitFor();
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Save a note, then document the worktree in the README.");
+  await box.press("Enter");
+
+  await page.getByRole("heading", { name: "Use calc · write_note?" }).waitFor({ timeout: 20_000 });
+  await page.screenshot({ path: join(SHOTS, "6-mcp-approval.png") });
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await page.getByText("on the worktree branch").waitFor({ timeout: 20_000 });
+  assert.equal(readFileSync(join(repo, "README.md"), "utf8"), "# demo\n", "repo untouched before apply");
+
+  await page.getByRole("button", { name: "Apply to repo" }).click();
+  await page.getByText("Applied 1 file").waitFor();
+  assert.equal(readFileSync(join(repo, "README.md"), "utf8"), "# demo\n\nBuilt in a worktree.\n");
+  await page.screenshot({ path: join(SHOTS, "7-worktree-applied.png") });
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByText("2 tools").waitFor({ timeout: 20_000 });
+  await page.getByRole("heading", { name: "MCP servers" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(SHOTS, "8-mcp-settings.png") });
+});
+
+test("changes panel: revert a hunk and commit from the UI", { timeout: 120_000 }, async (t) => {
+  const { execFileSync } = await import("node:child_process");
+  const { writeFileSync } = await import("node:fs");
+  const repo = mkdtempSync(join(tmpdir(), "anvil-e2e-git-"));
+  const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo, encoding: "utf8" });
+  g("init", "-q", "-b", "main");
+  writeFileSync(join(repo, "app.ts"), Array.from({ length: 12 }, (_, i) => `const v${i + 1} = ${i + 1};`).join("\n") + "\n");
+  g("add", "-A");
+  g("commit", "-qm", "init");
+  g("config", "user.name", "t");
+  g("config", "user.email", "t@t");
+
+  const fp = await startFakeProvider({ script: [
+    { toolCalls: [{ name: "apply_patch", arguments: { patch: "*** Begin Patch\n*** Update File: app.ts\n const v1 = 1;\n-const v2 = 2;\n+const v2 = 20;\n const v3 = 3;\n@@\n const v10 = 10;\n-const v11 = 11;\n+const v11 = 110;\n const v12 = 12;\n*** End Patch" } }] },
+    { text: "Scaled v2 and v11 by ten." },
+  ] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+  }, repo);
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  await page.getByRole("button", { name: "Open folder…" }).click();
+  const box = page.getByRole("textbox", { name: "Message" });
+  await box.fill("Scale v2 and v11 by ten.");
+  await box.press("Enter");
+  await page.getByText("Scaled v2 and v11").waitFor({ timeout: 20_000 });
+
+  await openChanges(page);
+  await page.getByRole("button", { name: "Revert hunk 2 of app.ts" }).click();
+  await page.getByText("Reverted hunk 2 of app.ts").waitFor();
+  const code = readFileSync(join(repo, "app.ts"), "utf8");
+  assert.ok(code.includes("v2 = 20;") && code.includes("v11 = 11;"), "only the second hunk was reverted");
+
+  await page.getByRole("textbox", { name: "Commit message" }).fill("Scale v2");
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await page.getByText(/^Committed [0-9a-f]{7}$/).waitFor({ timeout: 20_000 });
+  assert.equal(g("log", "-1", "--format=%s"), "Scale v2\n");
+  await page.screenshot({ path: join(SHOTS, "9-changes-commit.png") });
+});

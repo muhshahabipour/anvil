@@ -1,0 +1,20 @@
+{
+  "name": "@anvil/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./config": "./src/config.ts",
+    "./patch": "./src/tools/patch.ts"
+  },
+  "dependencies": {
+    "@anvil/protocol": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "smol-toml": "^1.4.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@anvil/fake-provider": "workspace:*"
+  }
+}

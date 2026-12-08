@@ -1,0 +1,178 @@
+// Electron main process: owns the window, spawns anvil-core, pipes JSON-RPC lines, keeps API keys encrypted (DPAPI).
+import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, shell } from "electron";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { autoUpdater } from "electron-updater";
+import { join } from "node:path";
+import { paths } from "@anvil/core/config";
+
+const DIST = __dirname;
+// Packaged apps keep the server outside the asar archive so a plain Node process can load it.
+const SERVER = join(DIST, "server.mjs").replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
+const SECRETS = join(paths().data, "secrets.json");
+// A custom ANVIL_HOME is a separate profile (portable installs, tests): keep the window's storage with it.
+if (process.env.ANVIL_HOME) app.setPath("userData", join(process.env.ANVIL_HOME, "electron"));
+
+/** The core's stderr (and our own notes) go to <data>/logs/core.log, kept under ~5 MB, for support requests. */
+const log = (() => {
+  const dir = join(paths().data, "logs");
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, "core.log");
+  if (existsSync(file) && statSync(file).size > 5_000_000) renameSync(file, file + ".1");
+  const out = createWriteStream(file, { flags: "a" });
+  return (s: string) => out.write(`${new Date().toISOString()} ${s.endsWith("\n") ? s : s + "\n"}`);
+})();
+process.on("uncaughtException", (e) => log(`[main] uncaught: ${e.stack ?? e}`));
+
+let win: BrowserWindow | null = null;
+let core: ChildProcess | null = null;
+let stopping = false;
+
+function readSecrets(): Record<string, string> {
+  try {
+    const enc: Record<string, string> = JSON.parse(readFileSync(SECRETS, "utf8"));
+    return Object.fromEntries(Object.entries(enc).map(([k, v]) => [k, safeStorage.decryptString(Buffer.from(v, "base64"))]));
+  } catch {
+    return {}; // none saved yet, or unreadable on this account: Settings will ask again
+  }
+}
+
+function startCore() {
+  const child = spawn(process.execPath, [SERVER, "app-server"], {
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ANVIL_APP_SECRETS: JSON.stringify(readSecrets()) },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  core = child;
+  let buf = "";
+  child.stdout!.setEncoding("utf8");
+  child.stdout!.on("data", (d: string) => {
+    buf += d;
+    let i: number;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).replace(/\r$/, "");
+      buf = buf.slice(i + 1);
+      if (line) {
+        win?.webContents.send("rpc", line);
+        notify(line);
+      }
+    }
+  });
+  child.stderr!.on("data", (d) => {
+    process.stderr.write(`[core] ${d}`);
+    log(`[core] ${d}`);
+  });
+  child.on("exit", (code) => {
+    if (core !== child || stopping) return;
+    console.error(`core exited (${code}); restarting`);
+    log(`[main] core exited with code ${code}; restarting`);
+    startCore();
+    win?.webContents.reload(); // the UI re-initializes; history is on disk
+  });
+}
+
+/** A Windows notification when a turn ends or needs approval while the window is in the background. */
+function notify(line: string) {
+  if (!win || win.isFocused() || !Notification.isSupported()) return;
+  if (!line.includes('"turn/completed"') && !line.includes('"approval/')) return;
+  let m: { method?: string; params?: { status?: string; error?: string; command?: string[]; tool?: string } };
+  try {
+    m = JSON.parse(line);
+  } catch {
+    return;
+  }
+  const p = m.params ?? {};
+  const [title, body] = m.method === "turn/completed"
+    ? [p.status === "failed" ? "Anvil: the turn failed" : "Anvil finished", p.error ?? "The agent is done. Review its changes."]
+    : m.method?.startsWith("approval/") ? ["Anvil needs your approval", p.command?.at(-1) ?? p.tool ?? "Review the proposed changes."]
+      : [];
+  if (!title) return;
+  const n = new Notification({ title, body: String(body).slice(0, 200) });
+  n.on("click", () => {
+    if (win?.isMinimized()) win.restore();
+    win?.focus();
+  });
+  n.show();
+}
+
+function restartCore() {
+  const old = core;
+  core = null;
+  old?.kill();
+  startCore();
+  win?.webContents.reload();
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1240, height: 820, minWidth: 720, minHeight: 480,
+    title: "Anvil",
+    icon: join(DIST, "icon.png"),
+    backgroundColor: "#f4f4f5",
+    autoHideMenuBar: true,
+    webPreferences: { preload: join(DIST, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+  });
+  win.loadFile(join(DIST, "index.html"));
+  // Links in model output open in the browser, never inside the app.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.on("closed", () => (win = null));
+}
+
+ipcMain.on("rpc", (_e, msg: unknown) => {
+  if (typeof msg !== "string") return;
+  const line = msg.replace(/\r?\n$/, ""); // encoders end lines with \n; any other newline would smuggle a second message
+  if (line && !/[\r\n]/.test(line)) core?.stdin?.write(line + "\n");
+});
+
+ipcMain.handle("pick-folder", async () => {
+  const r = await dialog.showOpenDialog(win!, { properties: ["openDirectory"], title: "Open a project folder" });
+  return r.canceled ? undefined : r.filePaths[0];
+});
+
+ipcMain.handle("set-secret", async (_e, name: unknown, value: unknown) => {
+  if (typeof name !== "string" || !/^[\w-]+$/.test(name) || typeof value !== "string" || !value) throw new Error("invalid key");
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Secure storage is not available on this system; use api_key_ref = \"env:VAR\" in config.toml instead.");
+  let enc: Record<string, string> = {};
+  try {
+    enc = JSON.parse(readFileSync(SECRETS, "utf8"));
+  } catch { /* first key */ }
+  enc[name] = safeStorage.encryptString(value).toString("base64");
+  mkdirSync(paths().data, { recursive: true });
+  writeFileSync(SECRETS, JSON.stringify(enc, null, 2), { mode: 0o600 });
+  restartCore();
+});
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on("second-instance", () => {
+  if (win?.isMinimized()) win.restore();
+  win?.focus();
+});
+app.whenReady().then(() => {
+  if (!existsSync(SERVER)) throw new Error(`missing ${SERVER}; run the build first`);
+  startCore();
+  createWindow();
+  checkForUpdates();
+});
+
+/**
+ * Installed builds check GitHub Releases for a newer version, download it in the background and install on quit.
+ * Dev runs and portable profiles (ANVIL_HOME) skip it; ANVIL_NO_UPDATE=1 turns it off.
+ */
+function checkForUpdates() {
+  if (!app.isPackaged || process.env.ANVIL_HOME || process.env.ANVIL_NO_UPDATE) return;
+  autoUpdater.logger = { info: (m: unknown) => log(`[update] ${m}`), warn: (m: unknown) => log(`[update] ${m}`),
+    error: (m: unknown) => log(`[update] ${m}`), debug: () => {} };
+  autoUpdater.on("update-downloaded", (u) => {
+    if (Notification.isSupported()) new Notification({ title: "Anvil update ready", body: `Version ${u.version} installs when you quit.` }).show();
+  });
+  autoUpdater.checkForUpdatesAndNotify().catch((e: Error) => log(`[update] check failed: ${e.message}`));
+}
+app.on("window-all-closed", () => app.quit());
+app.on("before-quit", () => {
+  stopping = true;
+  core?.stdin?.end(); // the server stops running turns when stdin closes
+});

@@ -1,0 +1,66 @@
+{
+  "name": "@anvil/desktop",
+  "productName": "Anvil",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agentic coding assistant for any model provider",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "e2e": "node build.mjs && node --test e2e/*.test.ts",
+    "dist:win": "node build.mjs --prod && pnpm dlx electron-builder@26.18.0 --win --publish never",
+    "dist:dir": "node build.mjs --prod && pnpm dlx electron-builder@26.18.0 --dir --publish never"
+  },
+  "devDependencies": {
+    "@anvil/core": "workspace:*",
+    "@anvil/fake-provider": "workspace:*",
+    "@anvil/ui": "workspace:*",
+    "electron": "^45.6.1",
+    "electron-updater": "^6.8.11",
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.65.0"
+  },
+  "build": {
+    "appId": "dev.anvil.desktop",
+    "productName": "Anvil",
+    "files": [
+      "dist/**",
+      "!dist/**/*.map",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "dist/server.mjs"
+    ],
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Anvil-Setup-${version}-${arch}.${ext}",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "npmRebuild": false,
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

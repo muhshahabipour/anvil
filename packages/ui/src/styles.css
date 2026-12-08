@@ -1,0 +1,19 @@
+/* Tailwind entry for both hosts. Everything visual comes from BoardUI's theme and type scale;
+   this file only adds the font files and where Tailwind should look for class names. */
+@import "../styles/globals.css";
+@source "../src";
+@source "../components";
+
+/* Inter is shipped next to the CSS (copied by each host's build), because both hosts' CSPs block remote fonts.
+   It has no Persian glyphs; those fall back to the system UI font (Segoe UI on Windows). */
+@font-face {
+  font-family: "Inter Variable";
+  src: url("inter.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --font-inter: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui;
+  --font-mono-source: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono";
+}
+html, body, #root { height: 100%; }

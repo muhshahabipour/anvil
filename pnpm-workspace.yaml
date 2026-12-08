@@ -1,0 +1,9 @@
+packages:
+  - packages/*
+  - apps/*
+# Packages allowed to run install scripts (esbuild's native binary, Electron's download).
+# @parcel/watcher is only for `tailwindcss --watch`; builds don't need it.
+allowBuilds:
+  esbuild: true
+  electron: true
+  "@parcel/watcher": false

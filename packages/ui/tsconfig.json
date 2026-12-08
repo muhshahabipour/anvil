@@ -1,0 +1,13 @@
+{
+  // Browser code (this package + the two hosts' webview entries) resolves like a bundler: BoardUI's sources
+  // import without file extensions and through "@/". esbuild reads this file for the same alias.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [],
+    "paths": { "@/*": ["./*"] }
+  },
+  "exclude": [],
+  "include": ["src", "components", "utils", "../../apps/desktop/src/renderer.tsx", "../../apps/vscode/src/webview.tsx"]
+}

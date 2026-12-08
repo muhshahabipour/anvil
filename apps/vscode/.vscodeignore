@@ -1,0 +1,8 @@
+src/**
+test/**
+e2e/**
+node_modules/**
+.vscode-test/**
+dist/**/*.map
+build.mjs
+*.vsix

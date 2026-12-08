@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anvil — معماری، Spec و Plan</title>
+<meta name="claude:search" content="سند معماری، مشخصات فنی و برنامه‌ی ساخت یک دستیار کدنویسی عامل‌محور (agentic) برای ویندوز و افزونه‌ی VS Code که با هر Provider مدل زبانی دلخواه کار می‌کند. شامل دیاگرام اجزا، چرخه‌ی اجرای هر درخواست، لایه‌ی Provider، سندباکس و تأیید، فهرست کامل قابلیت‌ها، پروتکل، و جدول زمانی فازها. شبیه یک design doc یا RFC مهندسی.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: engineering design doc — calm, exact, conclusion first.
+   IDEA: an RFC on a drafting table: blueprint panels with numbered parts.
+   PICTURE: the full system diagram, large, in the first screen.
+   COLOUR and TYPE: ice ground, ink text, one hot pink for the custom provider path; Vazirmatn + JetBrains Mono.
+   LAYOUT: one column of bands, wide figures, tables in panels, sticky section row above 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--mut:light-dark(#3d5a66,#9fbfcc);--panel:light-dark(#f3fafc,#0b2e3c);--line:light-dark(#9fc8d6,#1f4b5c);--acc:#ff2e7e;--acc2:light-dark(#c8135a,#ff6fa3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.85 Vazirmatn,Tahoma,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.15;font-weight:800;margin:0 0 14px;text-wrap:balance}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.25;font-weight:800;margin:0 0 6px;text-wrap:balance}
+h3{font-size:19px;margin:28px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+.lead{font-size:18px;color:var(--mut);max-width:70ch}
+.sub{color:var(--mut);margin-bottom:22px}
+code,pre,.m{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px;direction:ltr;unicode-bidi:isolate}
+code{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:0 5px;overflow-wrap:anywhere}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:0;line-height:1.6;text-align:left}
+pre,.scroll{overflow-x:auto}
+.codebox{position:relative;margin:12px 0 18px}
+.copy{position:absolute;top:8px;left:8px;min-height:32px;padding:4px 12px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
+.copy:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+nav{position:relative;z-index:5;background:var(--ink);color:var(--bg)}
+nav .scroll{display:flex;gap:4px;padding:6px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;color:inherit;text-decoration:none;padding:10px 12px;border-radius:6px;font-size:14.5px}
+nav a:hover{background:color-mix(in srgb,var(--bg) 15%,transparent)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+html{scroll-padding-top:72px}
+figure{margin:18px 0 8px}
+figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{color:var(--mut);font-size:14.5px;margin-top:10px;max-width:80ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,2.4vw,26px)}
+.hero-fig{margin-top:26px}
+.alt{background:var(--panel);border-block:1px solid var(--line)}
+.alt .panel{background:var(--bg)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.dec{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:22px}
+.dec div{border-top:3px solid var(--ink);padding-top:10px}
+.dec b{display:block;font-size:17px}
+.dec span{color:var(--mut);font-size:14.5px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:start;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:14px}
+.tag{display:inline-block;font-size:12.5px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.tag.mvp{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tag.v1{border-color:var(--acc2);color:var(--acc2)}
+.feat h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.tl{display:grid;gap:10px;margin-top:18px}
+.tl .r{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:12px;align-items:center}
+.tl .bar{position:relative;height:30px;background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:6px;direction:ltr}
+.tl .bar i{position:absolute;top:0;bottom:0;background:var(--ink);border-radius:6px}
+.tl .bar i.hot{background:var(--acc)}
+.tl .bar em{position:absolute;top:4px;font-style:normal;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.tl .weeks{display:flex;justify-content:space-between;direction:ltr;color:var(--mut);font-size:12.5px}
+ul{padding-inline-start:1.2em;margin:6px 0 14px}li{margin:3px 0}
+.note{font-size:14px;color:var(--mut)}
+@media(max-width:600px){.tl .r{grid-template-columns:1fr;gap:4px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+<h1>یک هسته‌ی عامل، دو پوسته: اپ ویندوز و افزونه‌ی VS Code روی Provider دلخواه شما</h1>
+<p class="lead">همه‌ی منطق عامل (agent loop، ابزارها، سندباکس، تأیید، MCP، حافظه‌ی نشست‌ها) در یک پروسه‌ی مستقل به نام <code>anvil-core</code> زندگی می‌کند. اپ ویندوز و افزونه‌ی VS Code فقط رابط کاربری‌اند و از طریق JSON-RPC روی stdio با آن حرف می‌زنند. Provider مدل یک لایه‌ی قابل‌تعویض است: هر endpoint سازگار با OpenAI، Anthropic یا مدل محلی، با آدرس، کلید و هدرهای خودتان.</p>
+<p class="note">«Anvil» نام کاری پروژه در این سند است؛ هر جا خواستید عوضش کنید.</p>
+<figure class="hero-fig panel">
+<svg viewBox="0 0 1000 480" role="img" aria-label="دو کلاینت، اپ ویندوز و افزونه VS Code، از طریق JSON-RPC به هسته anvil-core وصل می‌شوند؛ هسته از طریق Provider Gateway به Provider دلخواه، از طریق MCP Client به سرورهای MCP و از طریق Sandbox Executor و Git به فایل‌ها و شل وصل است." direction="ltr" font-family="Vazirmatn, sans-serif" font-size="13">
+<defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="a1h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff2e7e"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="20" y="40" width="230" height="170" rx="12"/><rect x="20" y="260" width="230" height="170" rx="12"/>
+<rect x="320" y="20" width="400" height="440" rx="16" stroke-width="2.5"/>
+<rect x="780" y="40" width="200" height="130" rx="12" stroke="#ff2e7e" stroke-width="2.5"/>
+<rect x="780" y="195" width="200" height="70" rx="12"/><rect x="780" y="290" width="200" height="120" rx="12"/>
+</g>
+<g fill="none" stroke="currentColor" stroke-width="1" opacity=".55">
+<rect x="36" y="84" width="198" height="48" rx="7"/><rect x="36" y="144" width="198" height="48" rx="7"/>
+<rect x="36" y="304" width="198" height="48" rx="7"/><rect x="36" y="364" width="198" height="48" rx="7"/>
+</g>
+<g fill="currentColor" text-anchor="middle">
+<text x="135" y="68" font-weight="800" font-size="14">Windows App (Electron)</text>
+<text x="135" y="113">Renderer · React UI</text><text x="135" y="173">Main · tray, updater, spawn</text>
+<text x="135" y="288" font-weight="800" font-size="14">VS Code Extension</text>
+<text x="135" y="333">Webview · same React UI</text><text x="135" y="393">Ext Host · editor bridge</text>
+<text x="520" y="50" font-weight="800" font-size="15">anvil-core (Node daemon)</text>
+</g>
+<g font-size="12.5" text-anchor="middle">
+<g fill="none" stroke="currentColor" stroke-width="1.2"><rect x="340" y="70" width="170" height="52" rx="8"/><rect x="340" y="140" width="170" height="52" rx="8"/><rect x="340" y="210" width="170" height="52" rx="8"/><rect x="340" y="280" width="170" height="52" rx="8"/><rect x="340" y="350" width="170" height="52" rx="8"/>
+<rect x="530" y="140" width="170" height="52" rx="8"/><rect x="530" y="210" width="170" height="52" rx="8"/><rect x="530" y="280" width="170" height="52" rx="8"/><rect x="530" y="350" width="170" height="52" rx="8"/></g>
+<rect x="530" y="70" width="170" height="52" rx="8" fill="#ff2e7e" fill-opacity=".14" stroke="#ff2e7e" stroke-width="2"/>
+<g fill="currentColor">
+<text x="425" y="94" font-weight="600">Thread Manager</text><text x="425" y="111" opacity=".7">threads · resume · fork</text>
+<text x="425" y="164" font-weight="600">Agent Loop</text><text x="425" y="181" opacity=".7">turns · plan · compact</text>
+<text x="425" y="234" font-weight="600">Context Builder</text><text x="425" y="251" opacity=".7">AGENTS.md · @files · skills</text>
+<text x="425" y="304" font-weight="600">Approval Engine</text><text x="425" y="321" opacity=".7">policy · rules · prompts</text>
+<text x="425" y="374" font-weight="600">Store</text><text x="425" y="391" opacity=".7">JSONL rollouts · SQLite</text>
+<text x="615" y="94" font-weight="600">Provider Gateway</text><text x="615" y="111" opacity=".7">adapters · retries · usage</text>
+<text x="615" y="164" font-weight="600">Tool Router</text><text x="615" y="181" opacity=".7">shell · patch · plan · web</text>
+<text x="615" y="234" font-weight="600">MCP Client</text><text x="615" y="251" opacity=".7">stdio · streamable HTTP</text>
+<text x="615" y="304" font-weight="600">Sandbox Executor</text><text x="615" y="321" opacity=".7">restricted token · Job</text>
+<text x="615" y="374" font-weight="600">Git / Worktrees</text><text x="615" y="391" opacity=".7">diff · stage · commit</text>
+<text x="880" y="72" font-weight="800" font-size="14" style="fill:var(--acc2)">Your Provider(s)</text>
+<text x="880" y="98">OpenAI-compatible</text><text x="880" y="120">Anthropic Messages</text><text x="880" y="142">Ollama · vLLM · LM Studio</text>
+<text x="880" y="225" font-weight="800" font-size="14">MCP Servers</text><text x="880" y="247">local + remote</text>
+<text x="880" y="320" font-weight="800" font-size="14">Workspace</text><text x="880" y="345">files · shell (pwsh)</text><text x="880" y="368">git · worktrees</text>
+</g></g>
+<g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a1)" marker-start="url(#a1)">
+<line x1="252" y1="125" x2="318" y2="125"/><line x1="252" y1="345" x2="318" y2="345"/>
+<line x1="702" y1="235" x2="778" y2="235"/><line x1="702" y1="306" x2="778" y2="320"/><line x1="702" y1="376" x2="778" y2="376"/>
+</g>
+<line x1="702" y1="96" x2="778" y2="100" stroke="#ff2e7e" stroke-width="2.2" marker-end="url(#a1h)"/>
+<g fill="currentColor" font-size="11.5" text-anchor="middle">
+<text x="285" y="115">JSON-RPC</text><text x="285" y="143">stdio</text><text x="285" y="335">JSON-RPC</text><text x="285" y="363">stdio</text>
+<text x="740" y="88" style="fill:var(--acc2)">HTTPS · SSE</text><text x="740" y="227">tools/call</text><text x="740" y="300">exec</text><text x="740" y="396">git CLI</text>
+</g>
+</svg>
+<figcaption>شکل ۱ — اجزای سیستم. تنها مسیر صورتی (Provider Gateway → Provider شما) چیزی است که این محصول را از Codex متمایز می‌کند؛ بقیه‌ی هسته مشترک است و هر دو کلاینت دقیقاً همان رفتار را می‌گیرند.</figcaption>
+</figure>
+<div class="dec">
+<div><b>هسته‌ی TypeScript روی Node 22</b><span>همان زبان افزونه‌ی VS Code؛ یک کد، دو کلاینت، بدون پل بین زبان‌ها.</span></div>
+<div><b>Electron + React برای ویندوز</b><span>همان کامپوننت‌های React داخل Webview افزونه هم اجرا می‌شوند.</span></div>
+<div><b>هسته جدا از UI، روی stdio</b><span>کرش UI نشست را نمی‌کُشد؛ قابل تست بدون UI و قابل اجرا به‌صورت CLI.</span></div>
+<div><b>Provider فقط یک adapter است</b><span>فرمت داخلی پیام‌ها ثابت؛ هر wire API یک کلاس ~۳۰۰ خطی.</span></div>
+</div>
+</div></header>
+
+<nav aria-label="بخش‌ها"><div class="scroll">
+<a href="#arch">معماری</a><a href="#turn">چرخه‌ی Turn</a><a href="#provider">Provider</a><a href="#sandbox">سندباکس و تأیید</a><a href="#features">قابلیت‌ها</a><a href="#spec">Spec</a><a href="#plan">Plan</a><a href="#risks">ریسک‌ها</a>
+</div></nav>
+
+<section class="band" id="arch"><div class="wrap">
+<h2>معماری: سه لایه و یک قرارداد</h2>
+<p class="sub">کلاینت‌ها نمایش می‌دهند، هسته تصمیم می‌گیرد، دنیای بیرون (مدل، فایل، شل، MCP) فقط از طریق هسته لمس می‌شود.</p>
+<div class="grid2">
+<div class="panel"><h3 style="margin-top:0">ساختار مخزن (monorepo با pnpm)</h3>
+<div class="codebox"><button class="copy">کپی</button><pre>anvil/
+├─ packages/
+│  ├─ protocol/   # JSON-RPC types + zod schemas (single source of truth)
+│  ├─ core/       # agent engine: loop, tools, sandbox, providers, mcp, store
+│  ├─ ui/         # React components: thread view, diff, approvals, settings
+│  └─ sandbox-win/# native helper (Rust or C#) for restricted token + Job Object
+├─ apps/
+│  ├─ desktop/    # Electron shell (main + renderer using packages/ui)
+│  ├─ vscode/     # extension host + webview (packages/ui)
+│  └─ cli/        # headless `anvil exec` for scripts, CI and tests
+└─ e2e/           # scripted fake provider + golden transcripts</pre></div></div>
+<div class="panel"><h3 style="margin-top:0">مسئولیت هر جزء هسته</h3>
+<table class="stack"><thead><tr><th>جزء</th><th>کار</th></tr></thead><tbody>
+<tr><td>Thread Manager</td><td>ساخت، ادامه، fork و آرشیو نشست‌ها؛ چند نشست موازی، هر کدام در worktree خودش.</td></tr>
+<tr><td>Agent Loop</td><td>حلقه‌ی درخواست → stream → ابزار → نتیجه؛ interrupt، steer وسط کار، فشرده‌سازی context.</td></tr>
+<tr><td>Context Builder</td><td>AGENTS.md سلسله‌مراتبی، فایل‌های @mention شده، skills، تصاویر، خلاصه‌ی محیط.</td></tr>
+<tr><td>Tool Router</td><td>تعریف ابزارها برای مدل، اعتبارسنجی آرگومان‌ها، اجرا و برگرداندن خروجی کوتاه‌شده.</td></tr>
+<tr><td>Approval Engine</td><td>تصمیم «اجرا / بپرس / رد» بر اساس حالت سندباکس، قوانین کاربر و نوع فرمان.</td></tr>
+<tr><td>Sandbox Executor</td><td>اجرای pwsh/cmd با توکن محدود، Job Object، timeout و قطع شبکه.</td></tr>
+<tr><td>Provider Gateway</td><td>تبدیل فرمت داخلی به wire API هر Provider، retry، شمارش توکن و هزینه.</td></tr>
+<tr><td>Store</td><td>هر نشست یک فایل JSONL قابل بازپخش؛ SQLite فقط برای فهرست و جستجو.</td></tr>
+</tbody></table></div>
+</div>
+</div></section>
+
+<section class="band alt" id="turn"><div class="wrap">
+<h2>چرخه‌ی یک Turn: مدل تا وقتی ابزار صدا بزند، حلقه ادامه دارد</h2>
+<p class="sub">هر قدم یک رویداد (event) به کلاینت می‌فرستد، پس UI همیشه زنده است و هر لحظه می‌شود متوقفش کرد.</p>
+<figure class="panel">
+<svg viewBox="0 0 1000 300" role="img" aria-label="پیام کاربر و فایل‌ها، ساخت context، stream از Provider؛ اگر مدل ابزار صدا بزند، بررسی تأیید و اجرا در سندباکس و نتیجه به درخواست بعدی برمی‌گردد؛ اگر نه، پاسخ نهایی و diff برای بازبینی نمایش داده می‌شود." direction="ltr" font-family="Vazirmatn, sans-serif" font-size="13">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="10" y="80" width="140" height="60" rx="9"/><rect x="178" y="80" width="140" height="60" rx="9"/>
+<rect x="346" y="80" width="140" height="60" rx="9" stroke="#ff2e7e" stroke-width="2.5"/>
+<rect x="514" y="80" width="140" height="60" rx="9"/><rect x="682" y="80" width="140" height="60" rx="9"/><rect x="850" y="80" width="140" height="60" rx="9"/>
+<rect x="266" y="220" width="300" height="60" rx="9" stroke-width="2.2"/>
+</g>
+<g fill="currentColor" text-anchor="middle">
+<text x="80" y="106" font-weight="600">1 · Prompt</text><text x="80" y="126" font-size="11.5" opacity=".7">text · @files · image</text>
+<text x="248" y="106" font-weight="600">2 · Build context</text><text x="248" y="126" font-size="11.5" opacity=".7">AGENTS.md · history</text>
+<text x="416" y="106" font-weight="600">3 · Stream</text><text x="416" y="126" font-size="11.5" opacity=".7">your provider</text>
+<text x="584" y="106" font-weight="600">4 · Tool call</text><text x="584" y="126" font-size="11.5" opacity=".7">validate args</text>
+<text x="752" y="106" font-weight="600">5 · Approval</text><text x="752" y="126" font-size="11.5" opacity=".7">auto · ask · deny</text>
+<text x="920" y="106" font-weight="600">6 · Run</text><text x="920" y="126" font-size="11.5" opacity=".7">in sandbox</text>
+<text x="416" y="246" font-weight="600">7 · Final message + diff</text><text x="416" y="266" font-size="11.5" opacity=".7">review · apply · commit · undo</text>
+</g>
+<g stroke="currentColor" stroke-width="1.6" fill="none" marker-end="url(#a2)">
+<line x1="150" y1="110" x2="176" y2="110"/><line x1="318" y1="110" x2="344" y2="110"/><line x1="486" y1="110" x2="512" y2="110"/><line x1="654" y1="110" x2="680" y2="110"/><line x1="822" y1="110" x2="848" y2="110"/>
+<path d="M920 80 V40 H416 V78"/><line x1="416" y1="140" x2="416" y2="218"/>
+</g>
+<g fill="currentColor" font-size="12" text-anchor="middle">
+<text x="668" y="32">tool output (truncated) → next request</text>
+<text x="490" y="185">no tool calls → done</text>
+<text x="752" y="168" opacity=".7">denied → tell the model</text>
+</g>
+</svg>
+<figcaption>شکل ۲ — یک Turn. مرحله‌ی ۳ تنها جایی است که به Provider شما وصل می‌شود؛ وقتی context به حد نزدیک شود، مرحله‌ی ۲ خودکار تاریخچه را خلاصه (compact) می‌کند.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" id="provider"><div class="wrap">
+<h2>لایه‌ی Provider: هر endpoint، با یک فایل تنظیمات</h2>
+<p class="sub">هسته فقط یک فرمت داخلی می‌شناسد. هر adapter آن را به یک wire API ترجمه می‌کند و قابلیت‌های مدل (ابزار، تصویر، reasoning، طول context) را اعلام می‌کند.</p>
+<figure class="panel">
+<svg viewBox="0 0 1000 260" role="img" aria-label="فرمت داخلی پیام به چهار adapter می‌رود: OpenAI Chat Completions، OpenAI Responses، Anthropic Messages و Tool-shim برای مدل‌های بدون function calling؛ همه به endpoint شما با base_url، کلید و هدر می‌رسند." direction="ltr" font-family="Vazirmatn, sans-serif" font-size="13">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="10" y="70" width="230" height="120" rx="12"/>
+<rect x="340" y="14" width="300" height="48" rx="8"/><rect x="340" y="76" width="300" height="48" rx="8"/><rect x="340" y="138" width="300" height="48" rx="8"/><rect x="340" y="200" width="300" height="48" rx="8" stroke-dasharray="5 4"/>
+<rect x="740" y="70" width="250" height="120" rx="12" stroke="#ff2e7e" stroke-width="2.5"/>
+</g>
+<g fill="currentColor" text-anchor="middle">
+<text x="125" y="102" font-weight="800">Internal format</text><text x="125" y="126" font-size="12" opacity=".75">messages · tool specs</text><text x="125" y="146" font-size="12" opacity=".75">stream events · usage</text><text x="125" y="166" font-size="12" opacity=".75">capabilities</text>
+<text x="490" y="43">wire_api = "chat"  (OpenAI Chat Completions)</text>
+<text x="490" y="105">wire_api = "responses"  (OpenAI Responses)</text>
+<text x="490" y="167">wire_api = "anthropic"  (Messages API)</text>
+<text x="490" y="229">tool_shim = true  (JSON-in-text tools)</text>
+<text x="865" y="102" font-weight="800" style="fill:var(--acc2)">Your endpoint</text><text x="865" y="126" font-size="12">base_url · api key</text><text x="865" y="146" font-size="12">headers · query params</text><text x="865" y="166" font-size="12">proxy · TLS CA</text>
+</g>
+<g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#a3)">
+<line x1="240" y1="110" x2="338" y2="38"/><line x1="240" y1="122" x2="338" y2="100"/><line x1="240" y1="138" x2="338" y2="162"/><line x1="240" y1="150" x2="338" y2="224"/>
+<line x1="640" y1="38" x2="738" y2="110"/><line x1="640" y1="100" x2="738" y2="122"/><line x1="640" y1="162" x2="738" y2="138"/><line x1="640" y1="224" x2="738" y2="150"/>
+</g>
+</svg>
+<figcaption>شکل ۳ — Provider Gateway. adapter خط‌چین (tool-shim) برای مدل‌هایی است که function calling بومی ندارند: ابزارها در prompt توضیح داده می‌شوند و خروجی JSON مدل parse می‌شود.</figcaption>
+</figure>
+<h3>نمونه‌ی تنظیمات <code>%APPDATA%\Anvil\config.toml</code></h3>
+<div class="codebox"><button class="copy">کپی</button><pre>model_provider = "mygateway"
+model = "qwen3-coder-480b"
+reasoning_effort = "medium"          # low | medium | high (if supported)
+approval_policy = "on-request"       # untrusted | on-request | never
+sandbox_mode = "workspace-write"     # read-only | workspace-write | full-access
+
+[model_providers.mygateway]
+name = "My Gateway"
+base_url = "https://llm.example.com/v1"
+wire_api = "chat"                    # chat | responses | anthropic
+api_key_ref = "credman:anvil/mygateway"   # Windows Credential Manager, never plaintext
+http_headers = { "X-Team" = "backend" }
+request_max_retries = 4
+stream_idle_timeout_ms = 300000
+
+[model_providers.mygateway.models."qwen3-coder-480b"]
+context_window = 262144
+supports_tools = true
+supports_images = false
+supports_reasoning = false
+
+[profiles.local]
+model_provider = "ollama"
+model = "qwen2.5-coder:32b"
+
+[mcp_servers.github]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-github"]
+env_ref = { GITHUB_TOKEN = "credman:anvil/github" }</pre></div>
+<p>دکمه‌ی <b>Test connection</b> در تنظیمات یک درخواست کوچک با یک ابزار ساختگی می‌فرستد و خودکار پر می‌کند که مدل stream، ابزار و تصویر را پشتیبانی می‌کند یا نه. اگر endpoint فهرست مدل (<code>/v1/models</code>) داشته باشد، منوی انتخاب مدل از آن پر می‌شود.</p>
+</div></section>
+
+<section class="band alt" id="sandbox"><div class="wrap">
+<h2>سندباکس و تأیید: دو محور جدا</h2>
+<p class="sub">«سندباکس» می‌گوید فرمان به چه چیزی دسترسی دارد؛ «سیاست تأیید» می‌گوید کی از شما پرسیده شود. سه پیش‌تنظیم، ترکیب‌های رایج را می‌پوشانند.</p>
+<div class="panel scroll"><table class="stack"><thead><tr><th>پیش‌تنظیم</th><th>sandbox_mode</th><th>approval_policy</th><th>چه می‌شود</th></tr></thead><tbody>
+<tr><td><b>Read only</b></td><td><code>read-only</code></td><td><code>on-request</code></td><td>فقط خواندن و فرمان‌های بی‌خطر؛ هر ویرایش یا فرمان دیگر سؤال می‌پرسد.</td></tr>
+<tr><td><b>Auto</b> (پیش‌فرض)</td><td><code>workspace-write</code></td><td><code>on-request</code></td><td>نوشتن و اجرا داخل پوشه‌ی پروژه آزاد؛ بیرون از آن، شبکه یا فرمان‌های پرخطر سؤال می‌پرسد.</td></tr>
+<tr><td><b>Full access</b></td><td><code>full-access</code></td><td><code>never</code></td><td>بدون محدودیت؛ با هشدار قرمز دائمی در UI.</td></tr>
+</tbody></table></div>
+<h3>پیاده‌سازی روی ویندوز</h3>
+<ul>
+<li><b>ویرایش فایل</b> فقط از ابزار <code>apply_patch</code> می‌گذرد و هسته قبل از نوشتن مسیر را با ریشه‌های مجاز (پروژه + temp) چک می‌کند، شامل symlink و junction.</li>
+<li><b>فرمان شل</b> از طریق helper بومی <code>sandbox-win</code> اجرا می‌شود: توکن محدود (restricted token با SID اختصاصی که فقط روی پوشه‌ی پروژه ACL نوشتن دارد)، Job Object برای کشتن کل درخت پروسه و سقف حافظه، و timeout.</li>
+<li><b>شبکه</b> در حالت‌های محدود با قانون Windows Filtering Platform روی همان SID بسته می‌شود؛ اگر helper نصب نباشد، به حالت «فقط تأیید» برمی‌گردد و UI این را صریح نشان می‌دهد.</li>
+<li><b>قوانین کاربر</b>: «این فرمان را همیشه اجازه بده» به صورت الگوی prefix ذخیره می‌شود (مثل <code>npm test</code>)، نه کل رشته‌ی فرمان.</li>
+</ul>
+</div></section>
+
+<section class="band feat" id="features"><div class="wrap">
+<h2>قابلیت‌ها</h2>
+<p class="sub">برچسب‌ها: <span class="tag mvp">MVP</span> در اولین نسخه‌ی قابل استفاده، <span class="tag v1">v1</span> تا انتشار عمومی، <span class="tag">v2</span> بعد از آن.</p>
+<div class="grid2">
+<div class="panel"><h3 style="margin-top:0">گفتگو و عامل <span class="tag mvp">MVP</span></h3><ul>
+<li>چت stream شده با نمایش reasoning (اگر مدل بدهد) و برنامه‌ی کاری (to-do) که مدل با ابزار <code>update_plan</code> به‌روز می‌کند.</li>
+<li>متوقف‌کردن (Esc) و «steer»: فرستادن پیام وسط کار بدون از دست رفتن پیشرفت.</li>
+<li>‎@‎ برای اشاره به فایل/پوشه، چسباندن تصویر و اسکرین‌شات.</li>
+<li>انتخاب مدل و reasoning effort برای هر نشست؛ نمایش مصرف توکن و درصد پر بودن context.</li>
+<li>فشرده‌سازی خودکار و دستی context (<code>/compact</code>).</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">ابزارهای عامل <span class="tag mvp">MVP</span></h3><ul>
+<li><code>shell</code>: اجرای PowerShell/cmd با خروجی زنده.</li>
+<li><code>apply_patch</code>: ویرایش چندفایلی با فرمت patch؛ ساخت، حذف، جابه‌جایی فایل.</li>
+<li><code>update_plan</code>، <code>view_image</code>، <code>read_file</code>/<code>list_dir</code>/<code>grep</code> (ripgrep همراه برنامه).</li>
+<li><code>web_search</code> <span class="tag v1">v1</span>: از طریق یک Search API قابل تنظیم (Brave، SearXNG، Tavily).</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">بازبینی تغییرات و Git <span class="tag mvp">MVP</span></h3><ul>
+<li>پنل diff با stage/revert هر hunk، و «Undo turn» که تغییرات یک Turn را برمی‌گرداند (snapshot با <code>git stash create</code>).</li>
+<li>Commit با پیام پیشنهادی مدل؛ ساخت branch.</li>
+<li><code>/review</code> <span class="tag v1">v1</span>: بازبینی کد تغییرات فعلی، یک branch یا commit با یافته‌های اولویت‌دار.</li>
+<li>ساخت Pull Request از طریق <code>gh</code> یا API گیت‌هاب/گیت‌لب <span class="tag v1">v1</span>.</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">نشست‌ها و کار موازی <span class="tag v1">v1</span></h3><ul>
+<li>فهرست نشست‌ها با جستجو، تغییر نام، آرشیو، resume و fork از هر پیام.</li>
+<li>چند نشست هم‌زمان، هر کدام در git worktree جدا تا به هم برخورد نکنند؛ دکمه‌ی «apply به branch اصلی».</li>
+<li>اعلان ویندوز (toast) وقتی نشستی تمام شد یا منتظر تأیید است.</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">شخصی‌سازی و توسعه‌پذیری <span class="tag v1">v1</span></h3><ul>
+<li>AGENTS.md سراسری و در هر پوشه؛ <code>/init</code> برای ساختن آن از روی کد.</li>
+<li>Skills: پوشه‌هایی با <code>SKILL.md</code> که فقط وقتی لازم است در context بار می‌شوند.</li>
+<li>MCP: سرورهای stdio و streamable HTTP با OAuth؛ مدیریت از UI.</li>
+<li>Custom prompts / slash commandهای کاربر؛ profiles برای جابه‌جایی سریع provider و مدل.</li>
+<li>Hooks <span class="tag">v2</span>: اجرای اسکریپت قبل/بعد از هر ابزار.</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">مخصوص اپ ویندوز</h3><ul>
+<li><span class="tag mvp">MVP</span> انتخاب پوشه‌ی پروژه، ترمینال داخلی، تنظیمات Provider با Test connection.</li>
+<li><span class="tag v1">v1</span> آیکن tray، میانبر سراسری برای پنجره‌ی سریع، به‌روزرسانی خودکار، تم روشن/تیره.</li>
+<li><span class="tag v1">v1</span> «Open in VS Code» برای هر فایل یا diff.</li>
+<li><span class="tag">v2</span> Automations: اجرای زمان‌بندی‌شده‌ی یک prompt روی پروژه (مثلاً هر صبح triage خطاها) با Task Scheduler.</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">مخصوص افزونه‌ی VS Code</h3><ul>
+<li><span class="tag mvp">MVP</span> پنل کناری با همان UI؛ فایل باز و متن انتخاب‌شده خودکار به context می‌رود.</li>
+<li><span class="tag mvp">MVP</span> نمایش diff در editor بومی VS Code (<code>vscode.diff</code>) با Accept/Reject.</li>
+<li><span class="tag v1">v1</span> Code action «Ask Anvil» روی خطای Problems؛ دستورات Command Palette.</li>
+<li><span class="tag v1">v1</span> کلید در SecretStorage خود VS Code؛ همگام با config.toml اپ.</li>
+<li><span class="tag">v2</span> تکمیل خودکار inline (جدا از عامل، با یک مدل سریع‌تر).</li></ul></div>
+<div class="panel"><h3 style="margin-top:0">CLI و اتوماسیون <span class="tag v1">v1</span></h3><ul>
+<li><code>anvil exec "..."</code> غیرتعاملی برای اسکریپت و CI، با خروجی JSONL.</li>
+<li><code>anvil app-server</code>: همان هسته برای اتصال ابزارهای دیگر.</li>
+<li><span class="tag">v2</span> «Cloud tasks»: اجرای نشست روی یک runner راه‌دور خودتان (Docker) به‌جای سیستم شخصی.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band alt" id="spec"><div class="wrap">
+<h2>Spec: قرارداد بین کلاینت و هسته</h2>
+<p class="sub">JSON-RPC 2.0 روی stdio با پیام‌های newline-delimited. کلاینت درخواست می‌دهد؛ هسته notification می‌فرستد و برای تأیید، خودش از کلاینت درخواست می‌کند.</p>
+<div class="grid2">
+<div class="panel scroll"><h3 style="margin-top:0">متدها</h3><table><thead><tr><th>جهت</th><th>متد</th></tr></thead><tbody>
+<tr><td>C→S</td><td class="m">initialize · config/read · config/write</td></tr>
+<tr><td>C→S</td><td class="m">provider/test · provider/listModels</td></tr>
+<tr><td>C→S</td><td class="m">thread/start · thread/resume · thread/fork · thread/list · thread/archive</td></tr>
+<tr><td>C→S</td><td class="m">turn/start · turn/steer · turn/interrupt</td></tr>
+<tr><td>C→S</td><td class="m">diff/get · diff/revert · turn/undo · git/commit</td></tr>
+<tr><td>C→S</td><td class="m">mcp/list · mcp/login · skills/list</td></tr>
+<tr><td>S→C</td><td class="m">approval/exec · approval/patch  (request)</td></tr>
+<tr><td>S→C</td><td class="m">item/started · item/delta · item/completed</td></tr>
+<tr><td>S→C</td><td class="m">turn/completed · thread/tokenUsage · error</td></tr>
+</tbody></table></div>
+<div class="panel"><h3 style="margin-top:0">نمونه‌ی رویداد</h3>
+<div class="codebox"><button class="copy">کپی</button><pre>→ {"id":7,"method":"turn/start","params":{
+    "threadId":"th_01J…","input":[{"type":"text","text":"fix failing tests"},
+    {"type":"file","path":"src/api.ts"}]}}
+← {"method":"item/started","params":{"item":{"id":"it_9","type":"commandExecution",
+    "command":["pwsh","-c","npm test"],"cwd":"C:\\src\\app"}}}
+← {"id":"s3","method":"approval/exec","params":{"itemId":"it_9",
+    "reason":"network access requested"}}
+→ {"id":"s3","result":{"decision":"approve_for_session"}}</pre></div>
+<p class="note">انواع item: <code>userMessage</code>، <code>agentMessage</code>، <code>reasoning</code>، <code>plan</code>، <code>commandExecution</code>، <code>fileChange</code>، <code>mcpToolCall</code>، <code>webSearch</code>.</p></div>
+</div>
+<h3>نیازمندی‌های غیرکارکردی</h3>
+<div class="panel scroll"><table class="stack"><thead><tr><th>حوزه</th><th>نیازمندی</th><th>معیار پذیرش</th></tr></thead><tbody>
+<tr><td>امنیت کلید</td><td>کلیدها فقط در Credential Manager (اپ) یا SecretStorage (VS Code)</td><td>هیچ کلیدی در config، لاگ یا فایل نشست نیست (تست grep خودکار).</td></tr>
+<tr><td>پایداری</td><td>هر رویداد قبل از ارسال به UI در JSONL نوشته شود</td><td>kill پروسه وسط Turn و resume، تاریخچه را کامل برمی‌گرداند.</td></tr>
+<tr><td>شبکه</td><td>retry با backoff روی 429/5xx و قطع stream</td><td>با fake provider که ۳۰٪ خطا می‌دهد، Turn کامل می‌شود.</td></tr>
+<tr><td>کارایی</td><td>اولین توکن در UI حداکثر ۱۰۰ms بعد از رسیدن از Provider</td><td>اندازه‌گیری در e2e.</td></tr>
+<tr><td>خروجی ابزار</td><td>خروجی‌های بزرگ کوتاه شوند (سر + ته) قبل از ارسال به مدل</td><td>سقف قابل تنظیم، پیش‌فرض ۱۰k توکن.</td></tr>
+<tr><td>حریم خصوصی</td><td>بدون telemetry به‌صورت پیش‌فرض</td><td>هیچ درخواست شبکه‌ای جز به Provider، MCP و update server.</td></tr>
+<tr><td>سازگاری</td><td>Windows 10 22H2+ و 11، x64 و ARM64؛ VS Code 1.95+</td><td>CI روی هر دو معماری.</td></tr>
+</tbody></table></div>
+<h3>ذخیره‌سازی</h3>
+<p><code>%APPDATA%\Anvil\config.toml</code> برای تنظیمات، <code>%LOCALAPPDATA%\Anvil\sessions\YYYY\MM\&lt;threadId&gt;.jsonl</code> برای هر نشست (قابل بازپخش و قابل خواندن توسط انسان)، و <code>index.sqlite</code> برای فهرست و جستجو. اپ و افزونه یک پوشه را می‌خوانند، پس نشستی که در اپ شروع شده در VS Code قابل ادامه است.</p>
+</div></section>
+
+<section class="band" id="plan"><div class="wrap">
+<h2>Plan: حدود ۲۱ هفته با دو توسعه‌دهنده</h2>
+<p class="sub">ترتیب طوری است که از هفته‌ی ۴ هسته با CLI قابل تست باشد و از هفته‌ی ۱۰ نسخه‌ی MVP اپ ویندوز در دست خودتان باشد.</p>
+<div class="panel"><div class="tl" id="tl"></div></div>
+<div class="grid2" style="margin-top:18px">
+<div class="panel"><h3 style="margin-top:0">خروجی هر فاز</h3><ol id="deliv" style="margin:0;padding-inline-start:1.3em"></ol></div>
+<div class="panel"><h3 style="margin-top:0">روش کار</h3><ul>
+<li>اول <code>packages/protocol</code> نوشته و قفل شود؛ هر سه کلاینت از روی آن تایپ می‌گیرند.</li>
+<li>یک <b>fake provider</b> که پاسخ‌های از پیش ضبط‌شده stream می‌کند، از روز اول؛ همه‌ی تست‌های e2e بدون هزینه‌ی API اجرا می‌شوند.</li>
+<li>Golden transcripts: هر باگ عامل یک فایل JSONL تست می‌شود.</li>
+<li>انتشار: اپ با electron-builder و MSIX/NSIS امضاشده؛ افزونه در VS Code Marketplace و Open VSX.</li></ul></div>
+</div>
+</div></section>
+
+<section class="band alt" id="risks"><div class="wrap">
+<h2>ریسک‌ها و تصمیم‌های باز</h2>
+<div class="panel scroll"><table class="stack"><thead><tr><th>ریسک</th><th>اثر</th><th>کاهش</th></tr></thead><tbody>
+<tr><td>کیفیت function calling در مدل‌های کاستوم</td><td>عامل گیر می‌کند یا patch خراب می‌سازد</td><td>tool-shim، اعتبارسنجی سخت آرگومان و برگرداندن خطای خوانا به مدل؛ بنچمارک داخلی روی ۲۰ تسک واقعی برای هر مدل.</td></tr>
+<tr><td>سندباکس واقعی روی ویندوز</td><td>سخت‌ترین بخش فنی؛ AppContainer با ابزارهای توسعه سازگار نیست</td><td>restricted token + ACL + WFP؛ تا آماده شدن، حالت پیش‌فرض «تأیید برای هر فرمان».</td></tr>
+<tr><td>ACLهای پوشه‌ی پروژه</td><td>تغییر ACL ممکن است کاربر را بترساند</td><td>یک بار با توضیح و تأیید؛ دکمه‌ی حذف کامل.</td></tr>
+<tr><td>prompt injection از فایل‌ها، وب و MCP</td><td>اجرای فرمان ناخواسته</td><td>سیاست تأیید برای شبکه و بیرون از پروژه؛ برچسب منبع روی خروجی ابزارها.</td></tr>
+<tr><td>تفاوت رفتار اپ و افزونه</td><td>باگ‌های دوگانه</td><td>منطق صفر در کلاینت؛ هر دو فقط protocol مصرف می‌کنند.</td></tr>
+</tbody></table></div>
+<h3>سؤال‌هایی که باید شما جواب بدهید</h3>
+<ul>
+<li>Provider شما کدام wire API را دارد (Chat Completions، Responses، Anthropic) و function calling بومی پشتیبانی می‌کند؟</li>
+<li>کاربر تک‌نفره است یا تیمی (نیاز به تنظیمات مدیریت‌شده، سهمیه و لاگ مرکزی)؟</li>
+<li>«Cloud tasks» لازم است یا اجرای محلی کافی است؟ این تصمیم فاز ۸ و یک سرور جدا را تعیین می‌کند.</li>
+<li>نام نهایی محصول و برندینگ؛ از نام و ظاهر Codex استفاده نکنید.</li>
+</ul>
+</div></section>
+
+<script>
+{
+const P=[
+["۰ · پایه",0,1,0,"monorepo، protocol، CI، fake provider"],
+["۱ · هسته + Provider",1,4,1,"agent loop، Provider Gateway (chat، responses، anthropic)، Store، CLI exec"],
+["۲ · ابزار، تأیید، سندباکس",4,7,0,"shell، apply_patch، plan، approval engine، helper ویندوز"],
+["۳ · اپ ویندوز MVP",6,10,0,"Electron، UI مشترک، diff، تنظیمات Provider، installer"],
+["۴ · افزونه‌ی VS Code",9,12,0,"webview، diff بومی، context از editor، SecretStorage"],
+["۵ · context و توسعه‌پذیری",12,15,0,"AGENTS.md، skills، MCP، worktreeها و نشست موازی"],
+["۶ · Git، review، اتوماسیون",15,18,0,"/review، commit و PR، web search، اعلان‌ها"],
+["۷ · سخت‌سازی و انتشار",18,21,0,"امضا، auto-update، ARM64، مستندات، Marketplace"]];
+const T=21;
+document.getElementById('tl').innerHTML=P.map(p=>`<div class="r"><div>${p[0]}</div><div class="bar"><i class="${p[3]?'hot':''}" style="left:${p[1]/T*100}%;width:${(p[2]-p[1])/T*100}%"></i><em style="${p[2]/T<.8?'left:calc('+(p[2]/T*100)+'% + 6px)':'right:calc('+(100-p[1]/T*100)+'% + 6px)'}">w${p[1]}–w${p[2]}</em></div></div>`).join('')+`<div class="r"><div></div><div class="weeks"><span>w0</span><span>w7</span><span>w14</span><span>w21</span></div></div>`;
+document.getElementById('deliv').innerHTML=P.map(p=>`<li><b>${p[0].split('·')[1]}</b>: ${p[4]}</li>`).join('');
+document.querySelectorAll('.copy').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.nextElementSibling.textContent);b.textContent='کپی شد'}catch(e){b.textContent='کپی نشد'}setTimeout(()=>b.textContent='کپی',1500)}));
+}
+</script>
+</body>
+</html>

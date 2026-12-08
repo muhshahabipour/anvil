@@ -1,0 +1,14 @@
+{
+  "name": "@anvil/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "anvil": "./src/main.ts" },
+  "dependencies": {
+    "@anvil/core": "workspace:*",
+    "@anvil/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@anvil/fake-provider": "workspace:*"
+  }
+}

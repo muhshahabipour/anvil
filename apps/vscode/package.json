@@ -1,0 +1,96 @@
+{
+  "name": "anvil-vscode",
+  "displayName": "Anvil",
+  "description": "Coding agent that works with any model provider you configure",
+  "version": "0.1.0",
+  "publisher": "anvil",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.cjs",
+  "icon": "media/icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "anvil",
+          "title": "Anvil",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "anvil": [
+        {
+          "type": "webview",
+          "id": "anvil.chat",
+          "name": "Agent"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "anvil.open",
+        "title": "Open Agent",
+        "category": "Anvil"
+      },
+      {
+        "command": "anvil.askAboutSelection",
+        "title": "Ask About Selection",
+        "category": "Anvil"
+      },
+      {
+        "command": "anvil.restart",
+        "title": "Restart Engine",
+        "category": "Anvil"
+      },
+      {
+        "command": "anvil.openConfig",
+        "title": "Open config.toml",
+        "category": "Anvil"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "anvil.askAboutSelection",
+          "when": "editorHasSelection",
+          "group": "anvil"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "anvil.askAboutSelection",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a",
+        "when": "editorTextFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "e2e": "node build.mjs && node --test e2e/*.test.ts",
+    "package": "node build.mjs --prod && pnpm dlx @vscode/vsce@4.1.1 package --no-dependencies --skip-license"
+  },
+  "devDependencies": {
+    "@anvil/core": "workspace:*",
+    "@anvil/fake-provider": "workspace:*",
+    "@anvil/protocol": "workspace:*",
+    "@anvil/ui": "workspace:*",
+    "@types/vscode": "~1.95.0",
+    "@vscode/test-electron": "^3.1.0",
+    "esbuild": "^0.28.0",
+    "playwright-core": "^1.65.0"
+  }
+}
