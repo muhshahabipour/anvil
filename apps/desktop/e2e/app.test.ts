@@ -98,6 +98,7 @@ test("worktree thread with an MCP tool approval, apply to repo, MCP status in se
   const repo = mkdtempSync(join(tmpdir(), "anvil-e2e-repo-"));
   const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo });
   g("init", "-q");
+  g("config", "core.autocrlf", "false"); // deterministic line endings (Windows runners default to true)
   writeFileSync(join(repo, "README.md"), "# demo\n");
   g("add", "-A");
   g("commit", "-qm", "init");
@@ -154,6 +155,7 @@ test("changes panel: revert a hunk and commit from the UI", { timeout: 120_000 }
   const repo = mkdtempSync(join(tmpdir(), "anvil-e2e-git-"));
   const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo, encoding: "utf8" });
   g("init", "-q", "-b", "main");
+  g("config", "core.autocrlf", "false"); // deterministic line endings (Windows runners default to true)
   writeFileSync(join(repo, "app.ts"), Array.from({ length: 12 }, (_, i) => `const v${i + 1} = ${i + 1};`).join("\n") + "\n");
   g("add", "-A");
   g("commit", "-qm", "init");

@@ -128,6 +128,7 @@ test("app-server: worktree thread, apply back, MCP and skills over the protocol"
   const repo = mkdtempSync(join(tmpdir(), "anvil-srv-repo-"));
   const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo });
   g("init", "-q");
+  g("config", "core.autocrlf", "false"); // deterministic line endings (Windows runners default to true)
   g("commit", "-q", "--allow-empty", "-m", "init");
   mkdirSync(join(repo, ".anvil", "skills", "deploy"), { recursive: true });
   const { writeFileSync } = await import("node:fs");
@@ -163,6 +164,7 @@ test("app-server: revert a hunk, undo turns, commit only the thread's files, web
   const repo = mkdtempSync(join(tmpdir(), "anvil-srv-git-"));
   const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: repo, encoding: "utf8" });
   g("init", "-q", "-b", "main");
+  g("config", "core.autocrlf", "false"); // deterministic line endings (Windows runners default to true)
   writeFileSync(join(repo, "a.txt"), lines.join("\n") + "\n");
   g("add", "-A");
   g("commit", "-qm", "init");

@@ -87,6 +87,7 @@ function repo() {
   const dir = tmp("anvil-git-");
   const g = (...a: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir, encoding: "utf8" });
   g("init", "-q", "-b", "main");
+  g("config", "core.autocrlf", "false"); // deterministic line endings (Windows runners default to true)
   mkdirSync(join(dir, "pkg"));
   writeFileSync(join(dir, "pkg", "a.txt"), "one\ntwo\nthree\n");
   g("add", "-A");

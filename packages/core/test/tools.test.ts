@@ -97,7 +97,9 @@ test("runProcess: timeout kills the whole tree, output streams, exit codes", asy
   const cwd = tmpdir();
   const never = new AbortController().signal;
   const chunks: string[] = [];
-  const ok = await runProcess(shellArgv("echo out; echo err 1>&2; exit 3"), cwd, 10_000, never, (_s, d) => chunks.push(d));
+  const ok = await runProcess(shellArgv(process.platform === "win32"
+    ? "Write-Output out; [Console]::Error.WriteLine('err'); exit 3" // PowerShell has no 1>&2
+    : "echo out; echo err 1>&2; exit 3"), cwd, 10_000, never, (_s, d) => chunks.push(d));
   assert.equal(ok.exitCode, 3);
   assert.match(ok.output, /out/);
   assert.match(chunks.join(""), /err/);
