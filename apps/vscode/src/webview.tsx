@@ -41,6 +41,7 @@ const bridge: Bridge = {
   pickFolder: () => call<string | undefined>("pickFolder"),
   setSecret: (name, value) => call<void>("setSecret", { name, value }),
   openDiff: (change, cwd, applied) => vs.postMessage({ type: "openDiff", change, cwd, applied }),
+  openFile: (path, line) => call<boolean>("openFile", { path, line }),
   onContext: (cb) => {
     onCtx = cb;
     cb(lastCtx);

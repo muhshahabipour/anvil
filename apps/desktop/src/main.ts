@@ -3,7 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, shell }
 import { spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { autoUpdater } from "electron-updater";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { paths } from "@anvil/core/config";
 
 const DIST = __dirname;
@@ -134,6 +134,34 @@ ipcMain.on("rpc", (_e, msg: unknown) => {
 ipcMain.handle("pick-folder", async () => {
   const r = await dialog.showOpenDialog(win!, { properties: ["openDirectory"], title: "Open a project folder" });
   return r.canceled ? undefined : r.filePaths[0];
+});
+
+/** Where VS Code is installed, if it is: file links then open in it at the line. */
+function vscodeInstalled(): boolean {
+  const home = app.getPath("home");
+  const candidates = process.platform === "win32"
+    ? [join(process.env.LOCALAPPDATA ?? "", "Programs", "Microsoft VS Code", "Code.exe"), join(process.env.ProgramFiles ?? "", "Microsoft VS Code", "Code.exe")]
+    : process.platform === "darwin"
+      ? ["/Applications/Visual Studio Code.app", join(home, "Applications", "Visual Studio Code.app")]
+      : ["/usr/bin/code", "/usr/share/code/code", "/snap/bin/code", "/var/lib/flatpak/exports/bin/com.visualstudio.code"];
+  return candidates.some((p) => existsSync(p));
+}
+
+// A path from model output: it is opened in an editor or shown in its folder, never run (shell.openPath could start an .exe).
+ipcMain.handle("open-file", async (_e, path: unknown, line: unknown) => {
+  if (typeof path !== "string" || !isAbsolute(path) || !existsSync(path)) return false;
+  const ln = typeof line === "number" && Number.isInteger(line) && line > 0 ? line : undefined;
+  if (statSync(path).isFile() && vscodeInstalled()) {
+    const p = path.replace(/\\/g, "/");
+    // vscode://file/c:/x/a.ts:12 on Windows, vscode://file/Users/x/a.ts:12 elsewhere.
+    const url = `vscode://file${p.startsWith("/") ? "" : "/"}${encodeURI(p).replace(/#/g, "%23").replace(/\?/g, "%3F")}${ln ? `:${ln}` : ""}`;
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch { /* fall back to the folder */ }
+  }
+  shell.showItemInFolder(path);
+  return true;
 });
 
 ipcMain.handle("set-secret", async (_e, name: unknown, value: unknown) => {
