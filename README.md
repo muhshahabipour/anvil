@@ -5,13 +5,16 @@
 <h1 align="center">Anvil</h1>
 
 <p align="center">
-  A coding agent for <b>Windows</b> and <b>VS Code</b> that works with <b>your</b> model provider:<br>
+  A coding agent for <b>Windows</b>, <b>macOS</b>, <b>Linux</b> and <b>VS Code</b> that works with <b>your</b> model provider:<br>
   any OpenAI-compatible endpoint, the OpenAI Responses API, or Anthropic.
 </p>
 
 <p align="center">
   <a href="https://github.com/muhshahabipour/anvil/actions/workflows/ci.yml"><img src="https://github.com/muhshahabipour/anvil/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/muhshahabipour/anvil/releases/latest"><img src="https://img.shields.io/github/v/release/muhshahabipour/anvil?label=release&color=2552E8" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Windows-x64%20%7C%20ARM64-0078D4?logo=windows&logoColor=white" alt="Windows x64 and ARM64">
+  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-000000?logo=apple&logoColor=white" alt="macOS Apple Silicon and Intel">
+  <img src="https://img.shields.io/badge/Linux-AppImage%20%7C%20deb-FCC624?logo=linux&logoColor=black" alt="Linux AppImage and deb">
   <img src="https://img.shields.io/badge/VS%20Code-extension-007ACC?logo=visualstudiocode&logoColor=white" alt="VS Code extension">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
   <img src="https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white" alt="Electron 45">
@@ -21,6 +24,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/muhshahabipour/anvil/releases/latest"><b>Download</b></a> ·
   <a href="docs/USER_GUIDE.md"><b>User guide</b></a> ·
   <a href="docs/design.html">Design, spec &amp; plan</a> ·
   <a href="#develop">Develop</a> ·
@@ -30,6 +34,19 @@
 <p align="center">
   <img src="docs/screenshots/app-light.png" alt="Anvil: a thread that added dark mode tokens, with its plan, file changes, a lint run, and the Changes panel with the diff" width="100%">
 </p>
+
+## Download
+
+Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/releases/latest):
+
+| Platform | File | Notes |
+|---|---|---|
+| Windows 10/11 | `Anvil-Setup-<version>-x64.exe` (ARM PCs: `-arm64.exe`) | Unsigned for now: SmartScreen → **More info** → **Run anyway** |
+| macOS 12+ | `Anvil-<version>-mac-arm64.dmg` (Intel: `-mac-x64.dmg`) | Unsigned: right-click the app → **Open** the first time |
+| Linux | `Anvil-<version>-linux-x86_64.AppImage` or `-amd64.deb` (ARM: `-arm64`) | AppImage: `chmod +x` and run; deb: `sudo apt install ./Anvil-*.deb` |
+| VS Code | `anvil-vscode-<version>.vsix` | Extensions → `...` → **Install from VSIX** |
+
+The desktop app updates itself from Releases. All of them use the same settings and history.
 
 ## What it does
 
@@ -41,8 +58,8 @@
   include only the agent's files.
 - **Parallel and isolated**: each thread can work in its own git worktree, then apply back or open a draft PR.
 - **Knows your project**: `AGENTS.md`, skills, MCP servers and web search; `/review`, `/init` and `/compact`.
-- **Desktop and editor**: the same agent in a Windows app and a VS Code extension (native diff editor, open file
-  and selection as context, "Ask Anvil to fix" quick fixes). Threads continue across both.
+- **Desktop and editor**: the same agent in a desktop app for Windows, macOS and Linux, and in a VS Code extension
+  (native diff editor, open file and selection as context, "Ask Anvil to fix" quick fixes). Threads continue across both.
 
 ## Screenshots
 
@@ -67,7 +84,7 @@ Screenshots come from the real app against a scripted model: `pnpm --filter @anv
 | `packages/fake-provider` | Scripted model server speaking all three wire APIs (streaming, reasoning, tool calls, HTTP errors, delays) for tests. |
 | `apps/cli` | `anvil exec` (headless turn), `anvil providers test/models`, `anvil app-server` (JSON-RPC over stdio). |
 | `packages/ui` | React UI shared by the desktop app and the VS Code webview, built on [BoardUI](https://www.boardui.com) (React Aria + Tailwind v4). Talks to the core only through a `Bridge`. |
-| `apps/desktop` | Electron shell: spawns `app-server`, pipes JSON-RPC, stores API keys encrypted with DPAPI (`safeStorage`), Windows installer. |
+| `apps/desktop` | Electron shell: spawns `app-server`, pipes JSON-RPC, stores API keys with the OS keychain (`safeStorage`), installers for Windows, macOS and Linux. |
 | `apps/vscode` | VS Code extension: same core and UI in a webview, plus native diff editor, active file/selection as context, "Ask Anvil to fix" quick fix, keys in SecretStorage. |
 
 ## Develop
@@ -81,7 +98,7 @@ pnpm check      # typecheck + tests
 
 ## Try it against your provider
 
-Create `~/.anvil/config.toml` (Windows: `%APPDATA%\Anvil\config.toml`; or set `ANVIL_HOME`):
+Create `~/.anvil/config.toml` on macOS and Linux (Windows: `%APPDATA%\Anvil\config.toml`; or set `ANVIL_HOME`):
 
 ```toml
 model_provider = "mygateway"
@@ -103,7 +120,7 @@ The agent has `shell`, `apply_patch`, `update_plan`, `read_file`, `list_dir` (an
 `supports_images = true`). Approvals are asked on the terminal: `-s read-only|workspace-write|full-access`,
 `-a untrusted|on-request|never`.
 
-**Sandbox status:** there is no OS-level sandbox yet (the Windows restricted-token helper needs a Windows build).
+**Sandbox status:** there is no OS-level sandbox yet on any platform.
 Until then only known read-only commands run unasked in `read-only`/`workspace-write`; everything else asks
 (or is denied under `never`). Patches inside the workspace and the temp dir apply without asking in `workspace-write`.
 
@@ -143,7 +160,7 @@ provider = "brave"            # brave | tavily | searxng
 api_key_ref = "env:BRAVE_KEY" # searxng: url = "https://search.example.com" instead
 ```
 
-- **Notifications**: a Windows notification when a turn ends or needs approval while the app is in the background;
+- **Notifications**: a system notification when a turn ends or needs approval while the app is in the background;
   in VS Code, a message with "Open" when the panel is hidden.
 
 ## UI: BoardUI
@@ -173,12 +190,15 @@ cd apps/desktop && ./node_modules/.bin/electron ../../brand/render.cjs
 ```bash
 pnpm --filter @anvil/desktop start      # build + run (macOS/Linux work too, for development)
 pnpm --filter @anvil/desktop e2e        # real Electron app driven by Playwright against the fake provider
-pnpm --filter @anvil/desktop dist:win   # NSIS installer for x64 + arm64 (run on Windows; CI does this)
+pnpm --filter @anvil/desktop dist:win    # NSIS installers, x64 + arm64 (run on Windows)
+pnpm --filter @anvil/desktop dist:mac    # dmg + zip, arm64 + x64 (run on macOS)
+pnpm --filter @anvil/desktop dist:linux  # AppImage + deb, x64 + arm64 (run on Linux)
 ```
 
-API keys typed in Settings are encrypted with Windows DPAPI into `secrets.json` and passed to the core process at
-start (`api_key_ref = "app:<provider>"`); saving a key restarts the core. The installer is unsigned until a code-signing
-certificate is added to CI.
+API keys typed in Settings are encrypted with the OS keychain (DPAPI on Windows, Keychain on macOS, libsecret on
+Linux) into `secrets.json` and passed to the core process at start (`api_key_ref = "app:<provider>"`); saving a key
+restarts the core. On a Linux desktop without a keyring, use `api_key_ref = "env:VAR"` instead.
+The installers are unsigned until signing certificates are added to CI.
 
 ## VS Code extension
 
@@ -189,16 +209,19 @@ pnpm --filter anvil-vscode package   # anvil-vscode-0.1.0.vsix
 ```
 
 The extension reads the same `config.toml` and session history as the desktop app, so a thread started in one can be
-resumed in the other. API keys are not shared: the desktop app keeps them with DPAPI, the extension in VS Code's
+resumed in the other. API keys are not shared: the desktop app keeps them in the OS keychain, the extension in VS Code's
 SecretStorage, so a key entered in one has to be entered once in the other (`env:` keys work in both).
 
 ## Releasing
 
-Push a tag (`git tag v0.2.0 && git push --tags`). `.github/workflows/release.yml` runs the tests on Windows, then:
+Push a tag (`git tag v0.2.0 && git push --tags`). `.github/workflows/release.yml` runs the tests, creates a draft
+release, builds every platform into it in parallel, and publishes it only when all of them succeeded:
 
 | Output | Needs (repository secrets) |
 |---|---|
-| Windows installers x64 + arm64 on the GitHub Release (auto-update reads them) | nothing; add `CSC_LINK` (base64 .pfx) + `CSC_KEY_PASSWORD` to sign |
+| Windows installers x64 + arm64 | nothing; add `CSC_LINK` (base64 .pfx) + `CSC_KEY_PASSWORD` to sign |
+| macOS dmg + zip, arm64 + x64 | nothing (unsigned; Apple signing and notarization are not set up) |
+| Linux AppImage + deb, x64 + arm64 | nothing |
 | `.vsix` on the GitHub Release | nothing |
 | VS Code Marketplace | `VSCE_PAT`, and set `publisher` in `apps/vscode/package.json` to your publisher id |
 | Open VSX | `OVSX_PAT` |

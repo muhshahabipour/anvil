@@ -1,11 +1,17 @@
 # Anvil user guide
 
-Anvil is a coding agent for Windows and VS Code that works with **your** model provider: any OpenAI-compatible
+Anvil is a coding agent for Windows, macOS, Linux and VS Code that works with **your** model provider: any OpenAI-compatible
 endpoint (Ollama, vLLM, LM Studio, OpenRouter, a company gateway), the OpenAI Responses API, or the Anthropic API.
 
 ## 1. Install
 
-- **Windows app**: run `Anvil-Setup-<version>-x64.exe` (or `-arm64` on ARM PCs). It updates itself from GitHub Releases.
+- **Windows**: run `Anvil-Setup-<version>-x64.exe` (`-arm64` on ARM PCs). It is not signed yet, so SmartScreen asks:
+  **More info** → **Run anyway**.
+- **macOS**: open `Anvil-<version>-mac-arm64.dmg` (`-mac-x64` on Intel Macs) and drag Anvil to Applications. It is
+  not signed yet: the first time, right-click Anvil → **Open** → **Open**.
+- **Linux**: `Anvil-<version>-linux-x86_64.AppImage` (`chmod +x`, then run it) or `sudo apt install ./Anvil-<version>-linux-amd64.deb`.
+  ARM machines use the `-arm64` files.
+- The desktop app updates itself from GitHub Releases.
 - **VS Code**: install `anvil-vscode-<version>.vsix` (Extensions → `...` → Install from VSIX), or from the Marketplace.
 
 Both use the same settings and history, so a thread started in one can be continued in the other.
@@ -19,7 +25,7 @@ Open **Settings** and fill in:
 | Id | A short name, e.g. `mygateway` |
 | Base URL | The endpoint, usually ending in `/v1` |
 | API | Chat Completions for most servers; Responses or Anthropic if your provider speaks those |
-| API key | Stored encrypted on this machine (Windows DPAPI in the app, VS Code's secret storage in the extension). Leave empty for local servers. |
+| API key | Stored encrypted on this machine (the OS keychain in the app, VS Code's secret storage in the extension). Leave empty for local servers. |
 | Model | The model id; **Fetch models** lists what the server offers |
 | Context window | Optional; enables the context meter and automatic compaction |
 
