@@ -6,7 +6,8 @@
   "publisher": "anvil",
   "private": true,
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/muhshahabipour/anvil.git" },
   "engines": {
     "vscode": "^1.95.0"
   },

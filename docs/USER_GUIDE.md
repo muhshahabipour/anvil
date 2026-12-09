@@ -18,7 +18,7 @@ endpoint (Ollama, vLLM, LM Studio, OpenRouter, a company gateway), the OpenAI Re
   ARM machines use the `-arm64` files.
 - The desktop app updates itself from GitHub Releases.
 - **VS Code**: install `anvil-vscode-<version>.vsix` (Extensions → `...` → Install from VSIX), or from the Marketplace.
-- **Terminal**: with Node 22 or newer, `npm install -g <link to anvil-cli-<version>.tgz>`, then run `anvil` in your
+- **Terminal**: with Node 22 or newer, `npm install -g <link to anvil-coding-agent-<version>.tgz>`, then run `anvil` in your
   project folder. Type `/help` there for the commands; `/copy` puts the last reply on the clipboard. It needs the API key as an environment variable
   (`api_key_ref = "env:NAME"` in `config.toml`): keys saved in the desktop app can only be read by the app.
 

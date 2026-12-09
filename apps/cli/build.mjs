@@ -1,7 +1,7 @@
-// Bundles the `anvil` command into dist/pkg: one file plus a package.json, packed as dist/anvil-cli-<version>.tgz.
-// Install it anywhere with Node 22+: npm install -g ./anvil-cli-<version>.tgz
+// Bundles the `anvil` command into dist/pkg: one file plus a package.json, packed as dist/anvil-coding-agent-<version>.tgz.
+// Install it anywhere with Node 22+: npm install -g ./anvil-coding-agent-<version>.tgz
 import { build } from "esbuild";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 
 process.chdir(import.meta.dirname);
@@ -18,10 +18,13 @@ await build({
   } }],
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
 });
+copyFileSync("../../LICENSE", "dist/pkg/LICENSE");
+writeFileSync("dist/pkg/README.md", "# Anvil (terminal)\n\nA coding agent for any model provider. Needs Node 22+.\n\n```\nnpm install -g anvil-coding-agent\nanvil\n```\n\nSet your API key in an environment variable and reference it from `config.toml` (`api_key_ref = \"env:NAME\"`). Docs, desktop app and VS Code extension: https://github.com/muhshahabipour/anvil\n");
 writeFileSync("dist/pkg/package.json", JSON.stringify({
-  name: "anvil-cli", version: VERSION, description: "Anvil coding agent in the terminal",
-  type: "module", bin: { anvil: "anvil.mjs" }, files: ["anvil.mjs"], engines: { node: ">=22" }, license: "UNLICENSED",
+  name: "anvil-coding-agent", version: VERSION, description: "Anvil: a coding agent for any model provider, in your terminal",
+  keywords: ["coding-agent", "ai", "cli", "llm"], homepage: "https://github.com/muhshahabipour/anvil",
+  type: "module", bin: { anvil: "anvil.mjs" }, files: ["anvil.mjs", "README.md", "LICENSE"], engines: { node: ">=22" }, license: "MIT",
   repository: "github:muhshahabipour/anvil",
 }, null, 2) + "\n");
 execFileSync("npm", ["pack", "--silent", "--pack-destination", ".."], { cwd: "dist/pkg", stdio: "inherit", shell: process.platform === "win32" });
-console.log(`built dist/anvil-cli-${VERSION}.tgz`);
+console.log(`built dist/anvil-coding-agent-${VERSION}.tgz`);
