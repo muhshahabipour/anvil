@@ -45,6 +45,7 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 | macOS 12+ | `Anvil-<version>-mac-arm64.dmg` (Intel: `-mac-x64.dmg`) | Not notarized: the first time, **System Settings → Privacy & Security → Open Anyway** ([details](docs/USER_GUIDE.md#1-install)) |
 | Linux | `Anvil-<version>-linux-x86_64.AppImage` or `-amd64.deb` (ARM: `-arm64`) | AppImage: `chmod +x` and run; deb: `sudo apt install ./Anvil-*.deb` |
 | VS Code | `anvil-vscode-<version>.vsix` | Extensions → `...` → **Install from VSIX** |
+| Terminal | `anvil-cli-<version>.tgz` | Node 22+: `npm install -g <link to the file>`, then run `anvil` ([details](#terminal)) |
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
@@ -90,7 +91,7 @@ Screenshots come from the real app against a scripted model: `pnpm --filter @anv
 | `packages/protocol` | JSON-RPC 2.0 contract between clients and `anvil-core`: zod schemas for config, items, every method and notification. Both clients and the core import types from here. |
 | `packages/core` | Agent loop, Provider Gateway (`chat`, `responses`, `anthropic` wire APIs), config loader, JSONL thread store. |
 | `packages/fake-provider` | Scripted model server speaking all three wire APIs (streaming, reasoning, tool calls, HTTP errors, delays) for tests. |
-| `apps/cli` | `anvil exec` (headless turn), `anvil providers test/models`, `anvil app-server` (JSON-RPC over stdio). |
+| `apps/cli` | `anvil` (interactive terminal UI, Ink), `anvil exec` (headless turn), `anvil providers test/models`, `anvil app-server` (JSON-RPC over stdio). |
 | `packages/sandbox-win` | Windows sandbox helper (Rust): runs a command with a write-restricted token inside a Job Object. Shipped with the desktop app and the extension. |
 | `packages/ui` | React UI shared by the desktop app and the VS Code webview, built on [BoardUI](https://www.boardui.com) (React Aria + Tailwind v4). Talks to the core only through a `Bridge`. |
 | `apps/desktop` | Electron shell: spawns `app-server`, pipes JSON-RPC, stores API keys with the OS keychain (`safeStorage`), installers for Windows, macOS and Linux. |
@@ -233,6 +234,24 @@ pnpm --filter anvil-vscode package   # anvil-vscode-<version>.vsix; on Windows, 
 The extension reads the same `config.toml` and session history as the desktop app, so a thread started in one can be
 resumed in the other. API keys are not shared: the desktop app keeps them in the OS keychain, the extension in VS Code's
 SecretStorage, so a key entered in one has to be entered once in the other (`env:` keys work in both).
+
+## Terminal
+
+```bash
+npm install -g https://github.com/muhshahabipour/anvil/releases/download/v<version>/anvil-cli-<version>.tgz  # from v0.1.2
+cd my-project && anvil                  # or: anvil "fix the failing test"
+```
+
+The same agent as the desktop app, in the terminal: replies with markdown, tables and highlighted code; file paths
+and links you can Cmd/Ctrl+click (in terminals that support links: iTerm2, VS Code, Windows Terminal, WezTerm, kitty,
+Ghostty, GNOME); coloured diffs, commands with their output, the plan, and approvals you answer with `y`/`a`/`n`.
+
+- `@path` attaches a file (Tab completes it). Typing while it works adds to the running request. Esc stops it.
+- `/help`, `/new`, `/resume [id]`, `/model <id>`, `/mode read-only|auto|full`, `/diff`, `/undo`, `/review [branch]`,
+  `/init`, `/compact`, `/status`, `/quit`. Ctrl+C twice exits; `anvil --resume <id>` continues a conversation.
+- It reads the same `config.toml` and history as the desktop app and VS Code. Keys saved in the desktop app are
+  encrypted for that app only, so give the CLI its key as `api_key_ref = "env:NAME"`.
+- From this repo: `node apps/cli/src/cli.ts`. `node apps/cli/build.mjs` makes the `.tgz` (one file, no dependencies).
 
 ## Releasing
 
