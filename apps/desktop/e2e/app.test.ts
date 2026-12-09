@@ -351,3 +351,42 @@ test("no project: chat without a folder, skills listed in Settings", { timeout: 
   await page.getByText("Write release notes from a list of changes").waitFor();
   await page.screenshot({ path: join(SHOTS, "15-skills.png") });
 });
+
+test("built-in browser: the agent opens a page in the app's own browser window", { timeout: 90_000 }, async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const { createServer } = await import("node:http");
+  const site = createServer((_q, r) => r.setHeader("content-type", "text/html").end("<title>Demo site</title><h1>Hello from the site</h1>"));
+  await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
+  t.after(() => site.close());
+  const url = `http://127.0.0.1:${(site.address() as { port: number }).port}/`;
+  const fp = await startFakeProvider({ script: [
+    { toolCalls: [{ name: "browser", arguments: { action: "open", url } }] },
+    { toolCalls: [{ name: "browser", arguments: { action: "snapshot" } }] },
+    { text: "The page says hello." },
+  ] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const ws = mkdtempSync(join(tmpdir(), "anvil-e2e-ws-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+  }, ws);
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+  await page.getByRole("button", { name: "Open folder…" }).click();
+  const box = page.getByRole("textbox", { name: "Message", exact: true });
+  await box.fill("Open the demo site and tell me what it says.");
+  await box.press("Enter");
+  await page.getByRole("heading", { name: /Use browser · open\?/ }).waitFor({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await page.getByText("The page says hello.").waitFor({ timeout: 30_000 });
+  const win = app.windows().find((w) => w !== page)!;
+  await win.getByRole("heading", { name: "Hello from the site" }).waitFor();
+  assert.equal(await win.title(), "Demo site");
+  await page.screenshot({ path: join(SHOTS, "16-browser-used.png") });
+});

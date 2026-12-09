@@ -17,17 +17,31 @@ const CANDIDATES = process.platform === "darwin"
 export const findBrowser = (): string | undefined =>
   [process.env.ANVIL_BROWSER, ...CANDIDATES].find((p): p is string => !!p && existsSync(p));
 
+/** The desktop app's built-in browser window publishes where to reach it; null when absent or the app is gone. */
+async function builtIn(dataDir: string): Promise<string | null> {
+  try {
+    const { port, targetId } = JSON.parse(readFileSync(join(dataDir, "browser-endpoint.json"), "utf8"));
+    await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(800) });
+    return `ws://127.0.0.1:${port}/devtools/page/${targetId}`;
+  } catch {
+    return null;
+  }
+}
+const hasBuiltIn = (dataDir: string) => existsSync(join(dataDir, "browser-endpoint.json"));
+
 /** One browser per app server: started on first use, closed with the process. */
 class Chrome {
   private proc?: ChildProcess;
   private ws?: WebSocket;
   private next = 1;
   private waiting = new Map<number, { ok: (v: any) => void; no: (e: Error) => void }>();
-  private exe: string;
+  private exe: string | undefined;
   private dir: string;
-  constructor(exe: string, dir: string) {
+  private data: string;
+  constructor(exe: string | undefined, dir: string, data: string) {
     this.exe = exe;
     this.dir = dir;
+    this.data = data;
   }
 
   async send(method: string, params: object = {}): Promise<any> {
@@ -42,6 +56,9 @@ class Chrome {
 
   private async connect(): Promise<WebSocket> {
     if (this.ws?.readyState === WebSocket.OPEN) return this.ws;
+    const inApp = await builtIn(this.data); // the app's own browser window, if the desktop app is running
+    if (inApp) return (this.ws = await this.attach(inApp));
+    if (!this.exe) throw new Error("no browser available");
     const port = join(this.dir, "DevToolsActivePort");
     rmSync(port, { force: true });
     this.proc = spawn(this.exe, [`--user-data-dir=${this.dir}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
@@ -53,7 +70,11 @@ class Chrome {
     const targets = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
     const page = targets.find((t) => t.type === "page");
     if (!page) throw new Error("no browser page");
-    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    return (this.ws = await this.attach(page.webSocketDebuggerUrl));
+  }
+
+  private async attach(url: string): Promise<WebSocket> {
+    const ws = new WebSocket(url);
     await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("cannot reach the browser")); });
     ws.onmessage = (m) => {
       const r = JSON.parse(String(m.data));
@@ -62,7 +83,6 @@ class Chrome {
       this.waiting.delete(r.id);
       r.error ? w.no(new Error(r.error.message)) : w.ok(r.result);
     };
-    this.ws = ws;
     return ws;
   }
 
@@ -73,7 +93,7 @@ class Chrome {
   }
 
   close() {
-    this.ws?.close();
+    this.ws?.close(); // the app's own window stays; a Chrome we started is closed
     this.proc?.kill();
   }
 }
@@ -96,7 +116,7 @@ const act = (ref: number, body: string) => `(() => { const e = document.querySel
 
 export function browserTool(dataDir: string): Tool | undefined {
   const exe = findBrowser();
-  if (!exe) return undefined;
+  if (!exe && !hasBuiltIn(dataDir)) return undefined;
   return defineTool({
     name: "browser",
     description: "Use a real web browser the user can see. Actions: open (url), snapshot (page text and numbered clickable elements), "
@@ -127,7 +147,7 @@ export function browserTool(dataDir: string): Tool | undefined {
           if (d === "approve_for_session") ctx.session.paths.add(key);
         }
       }
-      chrome ??= new Chrome(exe, join(dataDir, "browser"));
+      chrome ??= new Chrome(exe, join(dataDir, "browser"), dataDir);
       switch (a.action) {
         case "open":
           await chrome.send("Page.navigate", { url: target });

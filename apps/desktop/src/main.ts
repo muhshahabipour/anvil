@@ -1,7 +1,7 @@
 // Electron main process: owns the window, spawns anvil-core, pipes JSON-RPC lines, keeps API keys encrypted (DPAPI).
 import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, shell } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { autoUpdater } from "electron-updater";
 import { isAbsolute, join } from "node:path";
 import { paths } from "@anvil/core/config";
@@ -26,6 +26,29 @@ const log = (() => {
   return (s: string) => out.write(`${new Date().toISOString()} ${s.endsWith("\n") ? s : s + "\n"}`);
 })();
 process.on("uncaughtException", (e) => log(`[main] uncaught: ${e.stack ?? e}`));
+
+// The built-in browser: a separate Anvil window the agent's browser tool drives over the DevTools protocol. The debugging
+// port listens on 127.0.0.1 only, on a random port per launch. ANVIL_NO_BUILTIN_BROWSER=1 leaves it off.
+const CDP_PORT = process.env.ANVIL_NO_BUILTIN_BROWSER ? 0 : 20_000 + Math.floor(Math.random() * 30_000);
+if (CDP_PORT) app.commandLine.appendSwitch("remote-debugging-port", String(CDP_PORT));
+const ENDPOINT = join(paths().data, "browser-endpoint.json");
+let browserWin: BrowserWindow | null = null;
+
+async function setupBrowser() {
+  if (!CDP_PORT) return;
+  browserWin = new BrowserWindow({ show: false, width: 1100, height: 800, title: "Anvil Browser",
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: "persist:anvil-browser" } });
+  browserWin.on("close", (e) => { if (!stopping) { e.preventDefault(); browserWin?.hide(); } }); // keep it for the next page
+  browserWin.webContents.setWindowOpenHandler(({ url }) => (/^https?:/.test(url) && void browserWin?.loadURL(url), { action: "deny" }));
+  await browserWin.loadURL("data:text/html,<title>anvil-browser</title><body style='font:14px system-ui;color:#888;padding:2em'>Anvil Browser");
+  const targets = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json()) as { id: string; title: string }[];
+  const mine = targets.find((t) => t.title === "anvil-browser");
+  if (!mine) return log("[browser] could not find its own page target");
+  writeFileSync(ENDPOINT, JSON.stringify({ port: CDP_PORT, targetId: mine.id }));
+  browserWin.webContents.on("did-start-navigation", (_e, url) => {
+    if (/^https?:/.test(url) && browserWin && !browserWin.isVisible()) browserWin.showInactive(); // appears when the agent first uses it
+  });
+}
 
 let win: BrowserWindow | null = null;
 let core: ChildProcess | null = null;
@@ -187,6 +210,8 @@ app.whenReady().then(() => {
   startCore();
   createWindow();
   setupUpdates();
+  // After the main window has loaded, so it stays the app's first window.
+  win?.webContents.once("did-finish-load", () => setupBrowser().catch((e: Error) => log(`[browser] ${e.message}`)));
 });
 
 /**
@@ -259,5 +284,6 @@ ipcMain.handle("update-release", () => shell.openExternal(RELEASES));
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
   stopping = true;
+  rmSync(ENDPOINT, { force: true });
   core?.stdin?.end(); // the server stops running turns when stdin closes
 });
