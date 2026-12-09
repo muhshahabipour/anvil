@@ -49,11 +49,15 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.3](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.3)**
+**New in [v0.1.4](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.4)**
 
-- **Copy**: the Copy button under a reply is always visible (it used to appear only on hover). In the terminal,
-  `/copy` copies the last reply as markdown and `/copy code` its last code block.
+- **Browser**: the agent can open pages, read them, click, fill fields and take screenshots, in Anvil's own browser window
+  (desktop) or an installed Chrome/Edge. Every open, click and typed text asks first.
+- **Chat without a project**, and a **Skills** page in Settings.
+- **Update from inside the app**: a card appears when a new version exists; Update, then Restart.
+- A slimmer message box that grows with your text.
 
+In [v0.1.3](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.3): Copy buttons and the terminal `/copy`.
 In [v0.1.2](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.2): the interactive terminal app (`anvil`) and
 full markdown replies with clickable file paths and links. In
 [v0.1.1](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.1): the Windows sandbox, and macOS no longer says
@@ -258,7 +262,7 @@ SecretStorage, so a key entered in one has to be entered once in the other (`env
 ## Terminal
 
 ```bash
-npm install -g https://github.com/muhshahabipour/anvil/releases/download/v0.1.3/anvil-cli-0.1.3.tgz
+npm install -g https://github.com/muhshahabipour/anvil/releases/download/v0.1.4/anvil-cli-0.1.4.tgz
 cd my-project && anvil                  # or: anvil "fix the failing test"
 ```
 
