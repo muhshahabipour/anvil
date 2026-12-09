@@ -68,7 +68,6 @@ const fp = await startFakeProvider({ script: [
     { step: "Add a reusable theme toggle", status: "completed" },
     { step: "Run lint and a production build", status: "completed" }] } }] },
   { text: "Dark mode is in place.\n\n- `tokens.css` gets a `.dark` set for `--bg`, `--ink` and `--accent`\n- `toggleTheme()` flips the class on `<html>` and remembers the choice\n\nLint passes. Want me to wire the toggle into the header next?" },
-  { toolCalls: [{ name: "ping", arguments: { value: "pong" } }] }, // Settings → Test connection
 ] });
 
 const home = mkdtempSync(join(tmpdir(), "anvil-shots-home-"));
@@ -121,13 +120,16 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: join(OUT, "app-dark.png") });
 
 await page.emulateMedia({ colorScheme: "light" });
+// Settings modal: provider page, then MCP servers.
+const dialog = page.getByRole("dialog", { name: "Settings" });
 await page.getByRole("button", { name: "Settings" }).click();
-await page.getByRole("button", { name: "Test connection" }).click();
-await page.getByText(/Connected in \d+ ms/).waitFor({ timeout: 20_000 });
-await page.getByText("2 tools").waitFor({ timeout: 20_000 });
-await page.getByRole("heading", { name: "MCP servers" }).scrollIntoViewIfNeeded();
-await page.waitForTimeout(500);
+await dialog.getByRole("button", { name: "Test connection" }).waitFor();
+await page.waitForTimeout(700); // open transition
 await page.screenshot({ path: join(OUT, "settings.png") });
+await dialog.getByRole("button", { name: "MCP servers" }).click();
+await dialog.getByText("2 tools").waitFor({ timeout: 20_000 });
+await page.waitForTimeout(300);
+await page.screenshot({ path: join(OUT, "settings-mcp.png") });
 
 await app.close();
 await fp.close();

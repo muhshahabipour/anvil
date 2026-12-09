@@ -1,7 +1,11 @@
 // Provider settings: the one screen that makes this product different. Keys go to the host's secret store, never the core.
 import { Config, type Result } from "@anvil/protocol";
-import { RiPlugLine, RiListCheck2 } from "@remixicon/react";
-import { useEffect, useState } from "react";
+import { RiInformationLine, RiListCheck2, RiPaletteLine, RiPlugLine, RiRobot2Line } from "@remixicon/react";
+import { useEffect, useState, type ReactNode } from "react";
+import { SettingsModal } from "@/components/application/settings/settings-modal";
+import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
+import { Logo } from "./logo.tsx";
+import { setThemeChoice, themeChoice, type ThemeChoice } from "./theme.ts";
 import { Button } from "@/components/base/buttons/button";
 import { Chip } from "@/components/base/badges/chip";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
@@ -22,7 +26,7 @@ const WIRES: { id: Wire; label: string }[] = [
 ];
 const NEW = "__new__";
 
-export function Settings({ rpc, bridge, onSaved }: { rpc: Rpc; bridge: Bridge; onSaved: () => void }) {
+function ProviderSettings({ rpc, bridge, onSaved }: { rpc: Rpc; bridge: Bridge; onSaved: () => void }) {
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [path, setPath] = useState("");
   const [fileError, setFileError] = useState<string>();
@@ -123,14 +127,10 @@ export function Settings({ rpc, bridge, onSaved }: { rpc: Rpc; bridge: Bridge; o
     : saved?.apiKeyRef ? `Read from ${saved.apiKeyRef}.` : "Leave empty for local servers. Stored encrypted on this machine.";
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-title-3-semibold">Model provider</h1>
-          <p className="text-body-regular text-text-secondary">
-            Any OpenAI-compatible, OpenAI Responses or Anthropic endpoint. Saved to <bdi dir="ltr" className="font-mono text-body-2-regular wrap-anywhere">{path}</bdi>.
-          </p>
-        </div>
+    <div className="flex w-full max-w-xl flex-col gap-6">
+        <p className="text-body-regular text-text-secondary">
+          Any OpenAI-compatible, OpenAI Responses or Anthropic endpoint. Saved to <bdi dir="ltr" className="font-mono text-body-2-regular wrap-anywhere">{path}</bdi>.
+        </p>
         {fileError && <Notification status="error" title="config.toml was not loaded" description={fileError} className="max-w-none" />}
 
         <Select label="Provider" selectedKey={editing || NEW} onSelectionChange={(k) => pick(cfg, k === NEW ? "" : String(k))}>
@@ -170,13 +170,11 @@ export function Settings({ rpc, bridge, onSaved }: { rpc: Rpc; bridge: Bridge; o
 
         {msg && <Notification key={msg.n} status={msg.ok ? "success" : "error"} title={msg.ok ? "Done" : "Not saved"} description={msg.text}
           dismissible onDismiss={() => setMsg(undefined)} className="max-w-none" />}
-        <McpServers rpc={rpc} />
         {test && (test.ok ? (
           <Notification key={test.n} status={test.tools ? "success" : "error"} title={`Connected in ${test.latencyMs} ms`}
             description={test.tools ? `Streaming ${test.streaming ? "yes" : "no"} · tool calling yes`
               : "Tool calling: no. This model cannot use tools, so the agent cannot work with it."} className="max-w-none" />
         ) : <Notification key={test.n} status="error" title="Connection failed" description={test.error} className="max-w-none" />)}
-      </div>
     </div>
   );
 }
@@ -185,12 +183,18 @@ export function Settings({ rpc, bridge, onSaved }: { rpc: Rpc; bridge: Bridge; o
 function McpServers({ rpc }: { rpc: Rpc }) {
   const [servers, setServers] = useState<Result<"mcp/list">["servers"]>();
   useEffect(() => { rpc.request("mcp/list", {}).then((r) => setServers(r.servers), () => setServers([])); }, []);
-  if (!servers?.length) return null;
+  if (!servers) return <p className="text-body-regular text-text-tertiary">Connecting…</p>;
   return (
-    <section className="flex flex-col gap-2 border-t border-separator-border pt-6" aria-label="MCP servers">
-      <h2 className="text-headline-semibold">MCP servers</h2>
-      <p className="text-body-2-regular text-text-tertiary">Configured in config.toml under [mcp_servers.&lt;name&gt;].</p>
-      <ul className="flex flex-col divide-y divide-separator-border rounded-2xl border border-border-button-default">
+    <section className="flex max-w-xl flex-col gap-3" aria-label="MCP servers">
+      <p className="text-body-regular text-text-secondary">Tools from these servers are offered to the agent. Read-only tools run without asking; others need approval.</p>
+      {!servers.length && (
+        <pre dir="ltr" className="overflow-x-auto rounded-xl border border-separator-border bg-background-secondary-default p-3 font-mono text-body-2-regular">{`# config.toml
+[mcp_servers.github]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-github"]
+env_ref = { GITHUB_TOKEN = "env:GITHUB_TOKEN" }`}</pre>
+      )}
+      {servers.length > 0 && <ul className="flex flex-col divide-y divide-separator-border rounded-2xl border border-border-button-default">
         {servers.map((s) => (
           <li key={s.name} className="flex flex-col gap-1 px-4 py-3">
             <div className="flex items-center gap-2">
@@ -201,7 +205,77 @@ function McpServers({ rpc }: { rpc: Rpc }) {
             {s.error && <p className="text-caption-1-regular text-text-error-primary">{s.error}</p>}
           </li>
         ))}
-      </ul>
+      </ul>}
     </section>
+  );
+}
+
+function Appearance() {
+  const [choice, setChoice] = useState<ThemeChoice>(themeChoice);
+  const options: { id: ThemeChoice; label: string; hint: string }[] = [
+    { id: "system", label: "System", hint: "Follow Windows, or VS Code's theme in the extension" },
+    { id: "light", label: "Light", hint: "Always light" },
+    { id: "dark", label: "Dark", hint: "Always dark" },
+  ];
+  return (
+    <div className="flex max-w-xl flex-col gap-3">
+      <p className="text-body-medium text-text-primary">Theme</p>
+      <SegmentedControl aria-label="Theme" selectedKeys={new Set([choice])}
+        onSelectionChange={(keys) => {
+          const k = [...keys][0] as ThemeChoice | undefined;
+          if (k) (setChoice(k), setThemeChoice(k));
+        }}>
+        {options.map((o) => <SegmentedControlItem key={o.id} id={o.id}>{o.label}</SegmentedControlItem>)}
+      </SegmentedControl>
+      <p className="text-body-2-regular text-text-tertiary">{options.find((o) => o.id === choice)?.hint}</p>
+    </div>
+  );
+}
+
+function About({ info }: { info?: { version: string; configPath: string } }) {
+  const row = (label: string, value: ReactNode) => (
+    <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-4">
+      <span className="w-40 shrink-0 text-body-medium text-text-secondary">{label}</span>
+      <span className="min-w-0 text-body-regular text-text-primary">{value}</span>
+    </div>
+  );
+  return (
+    <div className="flex max-w-xl flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Logo className="size-12" />
+        <div>
+          <p className="text-headline-semibold">Anvil</p>
+          <p className="text-body-2-regular text-text-tertiary">Coding agent for any model provider</p>
+        </div>
+      </div>
+      <div className="flex flex-col divide-y divide-separator-border">
+        {row("Engine version", info?.version ?? "…")}
+        {row("Settings file", <bdi dir="ltr" className="font-mono text-body-2-regular wrap-anywhere">{info?.configPath ?? "…"}</bdi>)}
+        {row("Keyboard", "Enter sends · Shift+Enter new line · Esc stops the agent")}
+        {row("Commands", <span className="font-mono text-body-2-regular">/review /init /compact</span>)}
+      </div>
+    </div>
+  );
+}
+
+export type SettingsPageId = "provider" | "mcp" | "appearance" | "about";
+
+/** Settings as a modal (BoardUI's settings shell) with Anvil's own pages. */
+export function SettingsDialog({ isOpen, onClose, page, onPageChange, rpc, bridge, onSaved, info }: {
+  isOpen: boolean; onClose: () => void; page: SettingsPageId; onPageChange: (p: SettingsPageId) => void;
+  rpc: Rpc; bridge: Bridge; onSaved: () => void; info?: { version: string; configPath: string };
+}) {
+  return (
+    <SettingsModal isOpen={isOpen} onClose={onClose} page={page} onPageChange={(p) => onPageChange(p as SettingsPageId)}
+      groups={[
+        { label: "Agent", sections: [
+          { id: "provider", label: "Model provider", icon: RiRobot2Line, body: <ProviderSettings rpc={rpc} bridge={bridge} onSaved={onSaved} /> },
+          { id: "mcp", label: "MCP servers", icon: RiPlugLine, body: <McpServers rpc={rpc} /> },
+        ] },
+        { label: "App", sections: [
+          { id: "appearance", label: "Appearance", icon: RiPaletteLine, body: <Appearance /> },
+          { id: "about", label: "About", icon: RiInformationLine, body: <About info={info} /> },
+        ] },
+      ]} />
   );
 }

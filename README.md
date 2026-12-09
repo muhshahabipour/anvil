@@ -49,8 +49,12 @@
 | Dark mode | Approvals |
 |---|---|
 | <img src="docs/screenshots/app-dark.png" alt="The same thread in dark mode"> | <img src="docs/screenshots/approval.png" alt="An approval card asking to run npm run lint, with Allow, Always allow, Deny and Stop turn"> |
-| **Provider settings** | **VS Code** |
-| <img src="docs/screenshots/settings.png" alt="Settings: provider, base URL, API, key, model, context window, connection test and MCP servers"> | <img src="docs/screenshots/vscode.png" alt="The VS Code extension beside the editor's native diff of the agent's change"> |
+| **Settings: model provider** | **Settings: MCP servers** |
+| <img src="docs/screenshots/settings.png" alt="The settings modal on the Model provider page: provider, display name, base URL, API and key"> | <img src="docs/screenshots/settings-mcp.png" alt="The settings modal on the MCP servers page, with one server ready and its tool count"> |
+
+**VS Code**: the same agent beside the editor, with the native diff of its change
+
+<img src="docs/screenshots/vscode.png" alt="The VS Code extension beside the editor's native side-by-side diff of the agent's change" width="100%">
 
 Screenshots come from the real app against a scripted model: `pnpm --filter @anvil/desktop screenshots`.
 

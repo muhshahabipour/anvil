@@ -22,7 +22,7 @@ import { cx } from "@/utils/cx";
 import { Diff, ItemView, shownCommand } from "./items.tsx";
 import { HostContext, Rpc, type ApprovalRequest, type Bridge, type EditorContext } from "./rpc.ts";
 import { Logo } from "./logo.tsx";
-import { Settings } from "./settings.tsx";
+import { SettingsDialog, type SettingsPageId } from "./settings.tsx";
 
 const MODES = {
   "read-only": { label: "Read only", sandboxMode: "read-only", approvalPolicy: "on-request", hint: "Reads freely; asks before any edit or command" },
@@ -46,7 +46,10 @@ export function App({ bridge }: { bridge: Bridge }) {
   const rpc = useMemo(() => new Rpc(bridge), [bridge]);
   const [ready, setReady] = useState<string>();
   const [hasConfig, setHasConfig] = useState(true);
-  const [view, setView] = useState<"thread" | "settings" | "changes">("thread");
+  const [view, setView] = useState<"thread" | "changes">("thread");
+  const [settings, setSettings] = useState<{ open: boolean; page: SettingsPageId }>({ open: false, page: "provider" });
+  const [engine, setEngine] = useState<{ version: string; configPath: string }>();
+  const openSettings = (page: SettingsPageId = "provider") => setSettings({ open: true, page });
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
   const [running, setRunning] = useState<Record<string, string>>({}); // threadId -> turnId
@@ -112,14 +115,14 @@ export function App({ bridge }: { bridge: Bridge }) {
     });
     bridge.onContext?.(setEditor);
     bridge.onPrefill?.((text) => {
-      setView((v) => (v === "settings" ? "thread" : v));
+      setSettings((x) => ({ ...x, open: false }));
       setPrefill((p) => ({ text, n: (p?.n ?? 0) + 1 }));
     });
     rpc.request("initialize", { clientName: "anvil-ui", clientVersion: "0.1.0", protocolVersion: 1 })
-      .then(() => rpc.request("config/read", {}))
+      .then((init) => (setEngine({ version: init.serverVersion, configPath: init.configPath }), rpc.request("config/read", {})))
       .then((r) => {
         setHasConfig(!!r.config);
-        if (!r.config) setView("settings");
+        if (!r.config) openSettings("provider"); // first run: straight to the provider
         setReady("ok");
         void refreshThreads();
       })
@@ -194,10 +197,10 @@ export function App({ bridge }: { bridge: Bridge }) {
   const mine = approvals.filter((a) => a.req.params.threadId === open?.thread.id);
   const ctx = open?.usage?.contextWindow && open.usage.contextUsed !== undefined
     ? Math.round((open.usage.contextUsed / open.usage.contextWindow) * 100) : undefined;
-  const toggleSettings = () => setView(view === "settings" ? "thread" : "settings");
+  const toggleSettings = () => openSettings(settings.page);
   const nChanges = open ? changeCount(open.items) : 0;
   // Wide windows show Changes beside the conversation (like an IDE); narrow ones switch with tabs.
-  const sidePanel = wide && panelOpen && !!open && view !== "settings";
+  const sidePanel = wide && panelOpen && !!open;
   const asking = new Set(approvals.map((a) => a.req.params.threadId));
 
   return (
@@ -212,18 +215,15 @@ export function App({ bridge }: { bridge: Bridge }) {
             {threads.map((t) => <SelectItem key={t.id} id={t.id} textValue={t.title || "Untitled"}>{running[t.id] ? "● " : ""}{t.title || "Untitled"}</SelectItem>)}
           </Select>
           <IconButton icon={RiAddLine} size="small" aria-label="New thread" onClick={() => void newThread()} disabled={!hasConfig} />
-          <IconButton icon={RiSettings3Line} size="small" aria-label="Settings" onClick={toggleSettings}
-            className={cx(view === "settings" && "bg-background-tertiary-default")} />
+          <IconButton icon={RiSettings3Line} size="small" aria-label="Settings" onClick={toggleSettings} />
         </div>
 
-        <Sidebar threads={threads} openId={open?.thread.id} running={running} asking={asking} view={view} hasConfig={hasConfig}
+        <Sidebar threads={threads} openId={open?.thread.id} running={running} asking={asking} settingsOpen={settings.open} hasConfig={hasConfig}
           onNew={() => void newThread()} onOpen={(id) => void openThread(id)} onSettings={toggleSettings} />
 
         <main className="flex min-h-0 min-w-0 flex-1 gap-2 md:py-2 md:pe-2">
           <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background-primary-default md:rounded-3xl md:border md:border-border-button-default">
-            {view === "settings" ? (
-              <Settings rpc={rpc} bridge={bridge} onSaved={() => setHasConfig(true)} />
-            ) : !open ? (
+            {!open ? (
               <Center>
                 <div className="flex max-w-sm flex-col items-center gap-3 text-center">
                   <Logo className="size-14" />
@@ -232,7 +232,7 @@ export function App({ bridge }: { bridge: Bridge }) {
                     ? "Pick a project folder. The agent reads, edits and runs commands there, asking you first when it should."
                     : "Anvil works with any OpenAI-compatible, Responses or Anthropic endpoint."}</p>
                   <Button variant="primary" leadingIcon={hasConfig ? RiFolderOpenLine : RiSettings3Line}
-                    onClick={() => (hasConfig ? void newThread() : setView("settings"))}>{hasConfig ? "Open folder…" : "Open settings"}</Button>
+                    onClick={() => (hasConfig ? void newThread() : openSettings("provider"))}>{hasConfig ? "Open folder…" : "Open settings"}</Button>
                   {hasConfig && (
                     <Checkbox isSelected={isolate} onChange={(v) => (setIsolate(v), remember("worktree", v ? "1" : "0"))}>
                       Work in a separate git worktree
@@ -302,13 +302,16 @@ export function App({ bridge }: { bridge: Bridge }) {
           )}
         </main>
       </div>
+      <SettingsDialog isOpen={settings.open} onClose={() => setSettings((x) => ({ ...x, open: false }))}
+        page={settings.page} onPageChange={(page) => setSettings((x) => ({ ...x, page }))}
+        rpc={rpc} bridge={bridge} onSaved={() => setHasConfig(true)} info={engine} />
     </HostContext.Provider>
   );
 }
 
 /** Threads grouped by project folder, newest first, like an editor's explorer. */
-function Sidebar({ threads, openId, running, asking, view, hasConfig, onNew, onOpen, onSettings }: {
-  threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; view: string; hasConfig: boolean;
+function Sidebar({ threads, openId, running, asking, settingsOpen, hasConfig, onNew, onOpen, onSettings }: {
+  threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
   onNew: () => void; onOpen: (id: string) => void; onSettings: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -327,8 +330,8 @@ function Sidebar({ threads, openId, running, asking, view, hasConfig, onNew, onO
       <button type="button" className={cx(row, "text-body-medium text-text-secondary hover:bg-background-secondary-hover disabled:opacity-50")} onClick={onNew} disabled={!hasConfig}>
         <RiAddLine className="size-4 text-foreground-icon-secondary" aria-hidden />New thread
       </button>
-      <button type="button" aria-pressed={view === "settings"} onClick={onSettings}
-        className={cx(row, "text-body-medium", view === "settings" ? "bg-background-tertiary-default text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover")}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={onSettings}
+        className={cx(row, "text-body-medium", settingsOpen ? "bg-background-tertiary-default text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover")}>
         <RiSettings3Line className="size-4 text-foreground-icon-secondary" aria-hidden />Settings
       </button>
 
@@ -347,7 +350,7 @@ function Sidebar({ threads, openId, running, asking, view, hasConfig, onNew, onO
               </button>
               {!shut && list.map((t) => (
                 <button key={t.id} type="button" onClick={() => onOpen(t.id)} title={t.cwd}
-                  className={cx(row, "ps-9 text-body-2-regular", t.id === openId && view !== "settings"
+                  className={cx(row, "ps-9 text-body-2-regular", t.id === openId
                     ? "bg-background-tertiary-default text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover")}>
                   <span className="min-w-0 flex-1 truncate" dir="auto">{t.title || "Untitled"}</span>
                   {running[t.id] || asking.has(t.id)

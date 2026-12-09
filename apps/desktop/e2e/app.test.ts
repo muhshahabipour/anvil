@@ -45,7 +45,7 @@ test("first run -> settings -> thread with approval -> changes", { timeout: 120_
   await page.setViewportSize({ width: 1240, height: 820 });
 
   // First run lands on Settings.
-  await page.getByRole("heading", { name: "Model provider" }).waitFor();
+  await page.getByRole("heading", { name: "Model provider", exact: true }).waitFor();
   await page.getByPlaceholder("mygateway").fill("fake");
   await page.getByPlaceholder("My Gateway").fill("Fake gateway");
   await page.getByPlaceholder("https://llm.example.com/v1").fill(fp.url);
@@ -144,8 +144,8 @@ test("worktree thread with an MCP tool approval, apply to repo, MCP status in se
   await page.screenshot({ path: join(SHOTS, "7-worktree-applied.png") });
 
   await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "MCP servers" }).click();
   await page.getByText("2 tools").waitFor({ timeout: 20_000 });
-  await page.getByRole("heading", { name: "MCP servers" }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(SHOTS, "8-mcp-settings.png") });
 });
 
