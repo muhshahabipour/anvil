@@ -38,7 +38,7 @@ const { values: o, positionals } = parseArgs({
   },
 });
 
-export const VERSION = "0.1.5";
+export const VERSION = "0.1.6";
 export type CliOptions = typeof o;
 /** The interactive UI (tui.ts). Passed in by cli.ts only, so the app-server bundle in the hosts stays without it. */
 export type Interactive = (o: CliOptions, prompt: string) => Promise<number>;

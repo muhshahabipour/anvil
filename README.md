@@ -49,7 +49,10 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.5](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.5)**: the terminal app is on npm
+**New in [v0.1.6](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.6)**: the browser starts reliably on
+Windows.
+
+**In [v0.1.5](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.5)**: the terminal app is on npm
 (`npm install -g anvil-coding-agent`); the code is now MIT licensed.
 
 **In [v0.1.4](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.4)**
