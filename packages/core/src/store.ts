@@ -59,7 +59,10 @@ export class Store {
         continue; // a torn last line from a crash mid-write
       }
       if (r.t === "thread") thread = r.thread;
-      else if (r.t === "item") items.push(r.item);
+      else if (r.t === "item") {
+        const i = items.findIndex((x) => x.id === r.item.id);
+        if (i >= 0) items[i] = r.item; else items.push(r.item);
+      }
       else if (r.t === "msg") messages.push(r.msg);
       else if (r.t === "compact") messages.splice(0, messages.length, ...r.messages);
       else if (r.t === "usage") usage = r.usage;

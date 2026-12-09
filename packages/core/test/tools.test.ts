@@ -118,3 +118,15 @@ test("runProcess: timeout kills the whole tree, output streams, exit codes", asy
   assert.equal(missing.exitCode, null);
   assert.match(missing.output, /ENOENT/);
 });
+
+test("update_plan updates one plan card per turn instead of adding new ones", async (t) => {
+  const a = await agent(t, [
+    call("update_plan", { plan: [{ step: "one", status: "in_progress" }, { step: "two", status: "pending" }] }),
+    call("update_plan", { plan: [{ step: "one", status: "completed" }, { step: "two", status: "completed" }] }),
+    { text: "done" },
+  ]);
+  await a.run("go");
+  const plans = a.thread.items.filter((i) => i.type === "plan");
+  assert.equal(plans.length, 1);
+  assert.deepEqual(plans[0]?.type === "plan" && plans[0].steps.map((s) => s.status), ["completed", "completed"]);
+});

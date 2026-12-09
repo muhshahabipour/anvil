@@ -1,7 +1,58 @@
-# Anvil
+<p align="center">
+  <img src="brand/icon-256.png" width="104" height="104" alt="Anvil logo">
+</p>
 
-Agentic coding assistant for Windows and VS Code that talks to any model provider you configure.
-Design, spec and plan: [docs/design.html](docs/design.html). For users: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+<h1 align="center">Anvil</h1>
+
+<p align="center">
+  A coding agent for <b>Windows</b> and <b>VS Code</b> that works with <b>your</b> model provider:<br>
+  any OpenAI-compatible endpoint, the OpenAI Responses API, or Anthropic.
+</p>
+
+<p align="center">
+  <a href="https://github.com/muhshahabipour/anvil/actions/workflows/ci.yml"><img src="https://github.com/muhshahabipour/anvil/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/Windows-x64%20%7C%20ARM64-0078D4?logo=windows&logoColor=white" alt="Windows x64 and ARM64">
+  <img src="https://img.shields.io/badge/VS%20Code-extension-007ACC?logo=visualstudiocode&logoColor=white" alt="VS Code extension">
+  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white" alt="Electron 45">
+  <img src="https://img.shields.io/badge/React-19-149ECA?logo=react&logoColor=white" alt="React 19">
+  <img src="https://img.shields.io/badge/MCP-client-6E56CF" alt="MCP client">
+  <img src="https://img.shields.io/badge/UI-BoardUI-2552E8" alt="BoardUI">
+</p>
+
+<p align="center">
+  <a href="docs/USER_GUIDE.md"><b>User guide</b></a> ·
+  <a href="docs/design.html">Design, spec &amp; plan</a> ·
+  <a href="#develop">Develop</a> ·
+  <a href="#releasing">Release</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/app-light.png" alt="Anvil: a thread that added dark mode tokens, with its plan, file changes, a lint run, and the Changes panel with the diff" width="100%">
+</p>
+
+## What it does
+
+- **Bring your own model**: Ollama, vLLM, LM Studio, OpenRouter, a company gateway, OpenAI or Anthropic. Test the
+  connection and list models from Settings; keys stay encrypted on your machine.
+- **Works on your code**: reads, searches, edits with reviewable patches and runs commands, with a plan you can follow.
+- **You stay in control**: Read only, Auto or Full access; every command or edit outside the rules waits for your approval.
+- **Review like a pull request**: a Changes panel with per-file and per-hunk revert, undo per turn, and commits that
+  include only the agent's files.
+- **Parallel and isolated**: each thread can work in its own git worktree, then apply back or open a draft PR.
+- **Knows your project**: `AGENTS.md`, skills, MCP servers and web search; `/review`, `/init` and `/compact`.
+- **Desktop and editor**: the same agent in a Windows app and a VS Code extension (native diff editor, open file
+  and selection as context, "Ask Anvil to fix" quick fixes). Threads continue across both.
+
+## Screenshots
+
+| Dark mode | Approvals |
+|---|---|
+| <img src="docs/screenshots/app-dark.png" alt="The same thread in dark mode"> | <img src="docs/screenshots/approval.png" alt="An approval card asking to run npm run lint, with Allow, Always allow, Deny and Stop turn"> |
+| **Provider settings** | **VS Code** |
+| <img src="docs/screenshots/settings.png" alt="Settings: provider, base URL, API, key, model, context window, connection test and MCP servers"> | <img src="docs/screenshots/vscode.png" alt="The VS Code extension beside the editor's native diff of the agent's change"> |
+
+Screenshots come from the real app against a scripted model: `pnpm --filter @anvil/desktop screenshots`.
 
 ## Layout
 

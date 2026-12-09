@@ -239,3 +239,21 @@ test("app-server: revert a hunk, undo turns, commit only the thread's files, web
   const resumed = await c.req("thread/resume", { threadId: thread.id });
   assert.equal(resumed.items.filter((i: any) => i.type === "userMessage").at(-1).input[0].text, "/review", "shown as typed");
 });
+
+test("app-server: a new thread's title is listed while its first turn is still running", async (t) => {
+  const fp = await startFakeProvider({ script: [{ toolCalls: [{ name: "shell", arguments: { command: "npm publish" } }] }] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-srv-"));
+  let c!: ReturnType<typeof connect>;
+  let listed = "";
+  c = connect({ ...process.env, ANVIL_HOME: home }, () => {
+    void c.req("thread/list").then((r) => (listed = r.threads[0]?.title ?? ""));
+    return "deny";
+  });
+  t.after(() => c.close());
+  await c.req("config/write", { config: { modelProvider: "f", model: "m", providers: { f: { name: "F", baseUrl: fp.url, wireApi: "chat" } } } });
+  const { thread } = await c.req("thread/start", { cwd: home });
+  await c.req("turn/start", { threadId: thread.id, input: [{ type: "text", text: "publish the package" }] });
+  await c.until((n) => n.method === "turn/completed");
+  assert.equal(listed, "publish the package", "the title was visible mid-turn (when the approval was asked)");
+});

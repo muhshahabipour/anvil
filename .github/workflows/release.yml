@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
-        run: node build.mjs --prod && pnpm dlx electron-builder@26.18.0 --win --publish always
+        run: node build.mjs --prod && pnpm exec electron-builder --win --publish always
 
   vscode:
     needs: test

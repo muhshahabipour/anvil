@@ -40,6 +40,12 @@ test("VS Code: context from the editor, patch, native diff", { timeout: 300_000 
 
   const code = await downloadAndUnzipVSCode({ version: "stable", cachePath: join(EXT, ".vscode-test") });
   const profile = mkdtempSync(join(tmpdir(), "anvil-vs-profile-"));
+  // A clean window: no Copilot chat in the secondary side bar, so screenshots show the editor and Anvil only.
+  mkdirSync(join(profile, "data", "User"), { recursive: true });
+  writeFileSync(join(profile, "data", "User", "settings.json"), JSON.stringify({
+    "workbench.secondarySideBar.defaultVisibility": "hidden", "chat.disableAIFeatures": true,
+    "workbench.startupEditor": "none", "window.commandCenter": false,
+  }));
   const app = await _electron.launch({
     executablePath: code,
     args: [`--extensionDevelopmentPath=${EXT}`, `--user-data-dir=${join(profile, "data")}`, `--extensions-dir=${join(profile, "ext")}`,

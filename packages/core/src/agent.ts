@@ -119,7 +119,9 @@ export async function runTurn(thread: Thread, input: UserInput[], deps: TurnDeps
 
   const started = (item: Item) => emit("item/started", { threadId, turnId, item });
   const completed = (item: Item) => {
-    thread.items.push(item);
+    const i = thread.items.findIndex((x) => x.id === item.id);
+    if (i >= 0) thread.items[i] = item; // re-completing an item (an updated plan) replaces it
+    else thread.items.push(item);
     store.append(threadId, { t: "item", turnId, item });
     emit("item/completed", { threadId, turnId, item });
   };
@@ -242,6 +244,7 @@ export async function runTurn(thread: Thread, input: UserInput[], deps: TurnDeps
     if (!thread.summary.title) {
       const first = input.find((i) => i.type === "text");
       thread.summary.title = (first?.type === "text" ? first.text : "Untitled").replace(/\s+/g, " ").trim().slice(0, 80);
+      store.append(threadId, { t: "thread", thread: thread.summary }); // lists show the title while the first turn runs
     }
     // Slash commands (e.g. /init) are shown as typed but sent to the model expanded.
     addMsg({ role: "user", content: await toParts(input.map((i) => (i.type === "text" ? { ...i, text: expandCommand(i.text) } : i)), cwd) });

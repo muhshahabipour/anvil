@@ -59,7 +59,8 @@ export const updatePlanTool = defineTool({
     plan: z.array(z.object({ step: z.string().min(1), status: z.enum(["pending", "in_progress", "completed"]) })).min(1),
   }),
   async run(a, ctx) {
-    const item = { id: newId("it"), type: "plan" as const, steps: a.plan };
+    // One plan card per turn, updated in place (the UI and the store replace items by id).
+    const item = { id: `plan_${ctx.turnId}`, type: "plan" as const, steps: a.plan };
     ctx.started(item);
     ctx.completed(item);
     return "Plan updated.";
