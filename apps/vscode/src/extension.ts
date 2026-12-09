@@ -37,7 +37,8 @@ class Core {
     }
     // Inside VS Code process.execPath is the Electron binary; ELECTRON_RUN_AS_NODE makes it plain Node.
     const child = spawn(process.execPath, [join(this.ctx.extensionPath, "dist", "server.mjs"), "app-server"], {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ANVIL_APP_SECRETS: JSON.stringify(keys) },
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ANVIL_APP_SECRETS: JSON.stringify(keys),
+        ANVIL_SANDBOX_HELPER: join(this.ctx.extensionPath, "bin", `anvil-sandbox-${process.arch}.exe`) },
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });

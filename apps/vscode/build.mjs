@@ -1,11 +1,18 @@
 // esbuild: extension host (cjs), webview UI (+css) and the core server, all into dist/.
 import { build } from "esbuild";
 import { buildCss } from "../../packages/ui/build-css.mjs";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 
 // Marketplace icon and activity-bar glyph come from /brand.
 copyFileSync("../../brand/icon-128.png", "media/icon.png");
 copyFileSync("../../brand/mark.svg", "media/icon.svg");
+
+// The Windows sandbox helper, when built (node packages/sandbox-win/build.mjs); without it commands fall back to approvals.
+mkdirSync("bin", { recursive: true });
+for (const arch of ["x64", "arm64"]) {
+  const exe = `../../packages/sandbox-win/dist/${arch}/anvil-sandbox.exe`;
+  if (existsSync(exe)) copyFileSync(exe, `bin/anvil-sandbox-${arch}.exe`);
+}
 
 const prod = process.argv.includes("--prod");
 const common = { bundle: true, sourcemap: !prod, minify: prod, logLevel: "warning" };

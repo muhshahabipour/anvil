@@ -10,6 +10,9 @@ const DIST = __dirname;
 // Packaged apps keep the server outside the asar archive so a plain Node process can load it.
 const SERVER = join(DIST, "server.mjs").replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
 const SECRETS = join(paths().data, "secrets.json");
+// The Windows sandbox helper: shipped in resources/ by the installer, built into the repo in development.
+const SANDBOX = app.isPackaged ? join(process.resourcesPath, "anvil-sandbox.exe")
+  : join(DIST, "..", "..", "..", "packages", "sandbox-win", "dist", process.arch, "anvil-sandbox.exe");
 // A custom ANVIL_HOME is a separate profile (portable installs, tests): keep the window's storage with it.
 if (process.env.ANVIL_HOME) app.setPath("userData", join(process.env.ANVIL_HOME, "electron"));
 
@@ -39,7 +42,7 @@ function readSecrets(): Record<string, string> {
 
 function startCore() {
   const child = spawn(process.execPath, [SERVER, "app-server"], {
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ANVIL_APP_SECRETS: JSON.stringify(readSecrets()) },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ANVIL_APP_SECRETS: JSON.stringify(readSecrets()), ANVIL_SANDBOX_HELPER: SANDBOX },
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });

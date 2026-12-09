@@ -53,6 +53,9 @@ jobs:
       - name: Set version from tag
         shell: bash
         run: cd apps/desktop && npm pkg set version="${GITHUB_REF_NAME#v}"
+      - name: Build the Windows sandbox helper
+        if: runner.os == 'Windows'
+        run: node packages/sandbox-win/build.mjs
       - name: Build and upload to the draft release
         working-directory: apps/desktop
         shell: bash
@@ -70,7 +73,9 @@ jobs:
 
   vscode:
     needs: draft
-    runs-on: ubuntu-latest
+    runs-on: windows-latest # builds the sandbox helper the extension ships for Windows
+    defaults:
+      run: { shell: bash }
     env:
       VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
@@ -80,6 +85,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      - run: node packages/sandbox-win/build.mjs
       - name: Package the extension
         working-directory: apps/vscode
         run: |

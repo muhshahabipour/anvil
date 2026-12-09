@@ -20,7 +20,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Build and unit-test the Windows sandbox helper
+        if: runner.os == 'Windows'
+        run: node packages/sandbox-win/build.mjs --test
       - run: pnpm test
+        env:
+          ANVIL_SANDBOX_TEST_HELPER: ${{ github.workspace }}/packages/sandbox-win/dist/x64/anvil-sandbox.exe
 
   desktop:
     runs-on: windows-latest
@@ -41,6 +46,8 @@ jobs:
           name: e2e-screenshots
           path: ${{ runner.temp }}/shots
       # Unsigned installer for x64 and arm64. Code signing needs a certificate: add CSC_LINK / CSC_KEY_PASSWORD secrets.
+      # Built after e2e: the e2e run checks the approval flow, which the helper (found in the repo in dev) would bypass.
+      - run: node packages/sandbox-win/build.mjs
       - run: pnpm --filter @anvil/desktop dist:win
       - uses: actions/upload-artifact@v4
         with:
