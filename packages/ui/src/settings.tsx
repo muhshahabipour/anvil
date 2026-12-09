@@ -1,6 +1,6 @@
 // Provider settings: the one screen that makes this product different. Keys go to the host's secret store, never the core.
 import { Config, type Result } from "@anvil/protocol";
-import { RiInformationLine, RiListCheck2, RiPaletteLine, RiPlugLine, RiRobot2Line } from "@remixicon/react";
+import { RiBookOpenLine, RiInformationLine, RiListCheck2, RiPaletteLine, RiPlugLine, RiRobot2Line } from "@remixicon/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { SettingsModal } from "@/components/application/settings/settings-modal";
 import { SegmentedControl, SegmentedControlItem } from "@/components/base/segmented-control/segmented-control";
@@ -233,6 +233,30 @@ function Appearance() {
   );
 }
 
+function Skills({ rpc, info }: { rpc: Rpc; info?: { version: string; configPath: string } }) {
+  const [skills, setSkills] = useState<Result<"skills/list">["skills"]>();
+  useEffect(() => { rpc.request("skills/list", {}).then((r) => setSkills(r.skills), () => setSkills([])); }, []);
+  const dir = info ? `${info.configPath.replace(/[\\/][^\\/]*$/, "")}/skills` : "the app's skills folder";
+  return (
+    <section className="flex max-w-xl flex-col gap-3" aria-label="Skills">
+      <p className="text-body-regular text-text-secondary">A skill is a folder with a SKILL.md (name and description at the top, then instructions). The agent reads one when a task matches it. These work in every thread, with or without a project; a project's own .anvil/skills adds more.</p>
+      <p className="text-body-2-regular text-text-tertiary">Put them in <bdi dir="ltr" className="font-mono wrap-anywhere">{dir}</bdi></p>
+      {!skills ? <p className="text-body-regular text-text-tertiary">Loading…</p>
+        : !skills.length ? <p className="text-body-regular text-text-tertiary">No skills yet.</p>
+        : (
+          <ul className="flex flex-col divide-y divide-separator-border">
+            {skills.map((k) => (
+              <li key={k.path} className="flex flex-col gap-0.5 py-2.5" title={k.path}>
+                <span className="font-mono text-body-medium">{k.name}</span>
+                <span className="text-body-2-regular text-text-secondary">{k.description}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
+  );
+}
+
 function About({ info, bridge }: { info?: { version: string; configPath: string }; bridge: Bridge }) {
   const upd = useUpdate(bridge);
   const row = (label: string, value: ReactNode) => (
@@ -261,7 +285,7 @@ function About({ info, bridge }: { info?: { version: string; configPath: string 
   );
 }
 
-export type SettingsPageId = "provider" | "mcp" | "appearance" | "about";
+export type SettingsPageId = "provider" | "mcp" | "skills" | "appearance" | "about";
 
 /** Settings as a modal (BoardUI's settings shell) with Anvil's own pages. */
 export function SettingsDialog({ isOpen, onClose, page, onPageChange, rpc, bridge, onSaved, info }: {
@@ -273,6 +297,7 @@ export function SettingsDialog({ isOpen, onClose, page, onPageChange, rpc, bridg
       groups={[
         { label: "Agent", sections: [
           { id: "provider", label: "Model provider", icon: RiRobot2Line, body: <ProviderSettings rpc={rpc} bridge={bridge} onSaved={onSaved} /> },
+          { id: "skills", label: "Skills", icon: RiBookOpenLine, body: <Skills rpc={rpc} info={info} /> },
           { id: "mcp", label: "MCP servers", icon: RiPlugLine, body: <McpServers rpc={rpc} /> },
         ] },
         { label: "App", sections: [

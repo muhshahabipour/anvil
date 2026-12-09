@@ -321,3 +321,33 @@ test("in-app update: shows a new version, downloads it, offers a restart", { tim
   await card.getByRole("button", { name: "Restart to update" }).click();
   assert.equal(await app.evaluate(() => (globalThis as { installed?: boolean }).installed), true);
 });
+
+test("no project: chat without a folder, skills listed in Settings", { timeout: 60_000 }, async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const fp = await startFakeProvider({ script: [{ text: "Hello from a chat." }] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+  mkdirSync(join(home, "skills", "release-notes"), { recursive: true });
+  writeFileSync(join(home, "skills", "release-notes", "SKILL.md"), "---\nname: release-notes\ndescription: Write release notes from a list of changes\n---\nBe brief.\n");
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  await page.getByRole("button", { name: "Chat without a project" }).click();
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("hi");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByText("Hello from a chat.").waitFor();
+  await page.getByText("No project").first().waitFor();
+  await page.getByRole("button", { name: "Chats" }).waitFor();
+  await page.screenshot({ path: join(SHOTS, "14-chat-no-project.png") });
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Skills" }).click();
+  await page.getByText("Write release notes from a list of changes").waitFor();
+  await page.screenshot({ path: join(SHOTS, "15-skills.png") });
+});

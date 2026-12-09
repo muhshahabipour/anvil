@@ -1,6 +1,6 @@
 import type { ApprovalDecision, Item, ThreadSummary, TokenUsage, UserInput } from "@anvil/protocol";
 import {
-  RiAddLine, RiArrowGoBackLine, RiArrowRightSLine, RiArrowUpLine, RiCloseLine, RiFileTextLine, RiFolderLine, RiFolderOpenLine,
+  RiAddLine, RiArrowGoBackLine, RiChat3Line, RiArrowRightSLine, RiArrowUpLine, RiCloseLine, RiFileTextLine, RiFolderLine, RiFolderOpenLine,
   RiGitBranchLine, RiGitCommitLine, RiGitMergeLine, RiGitPullRequestLine, RiLayoutRightLine, RiSettings3Line, RiSparkling2Line, RiStopFill,
 } from "@remixicon/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -131,11 +131,12 @@ export function App({ bridge }: { bridge: Bridge }) {
     return off;
   }, [rpc]);
 
-  async function newThread() {
-    const cwd = await bridge.pickFolder();
-    if (!cwd) return;
+  /** `project`: pick a folder first; otherwise a chat with no project (the core makes it a private folder). */
+  async function newThread(project = true) {
+    const cwd = project ? await bridge.pickFolder() : undefined;
+    if (project && !cwd) return;
     try {
-      const { thread } = await rpc.request("thread/start", { cwd, worktree: isolate });
+      const { thread } = await rpc.request("thread/start", { ...(cwd ? { cwd } : {}), worktree: isolate && !!cwd });
       setOpen({ thread, items: [] });
       setView("thread");
       setBanner(undefined);
@@ -230,10 +231,11 @@ export function App({ bridge }: { bridge: Bridge }) {
                   <Logo className="size-14" />
                   <h1 className="text-title-3-semibold">{hasConfig ? "Start a thread" : "Add a model provider first"}</h1>
                   <p className="text-body-regular text-text-secondary">{hasConfig
-                    ? "Pick a project folder. The agent reads, edits and runs commands there, asking you first when it should."
+                    ? "Pick a project folder, or just chat: without a project the agent answers, searches and uses your skills, but has no files of yours to work on."
                     : "Anvil works with any OpenAI-compatible, Responses or Anthropic endpoint."}</p>
                   <Button variant="primary" leadingIcon={hasConfig ? RiFolderOpenLine : RiSettings3Line}
                     onClick={() => (hasConfig ? void newThread() : openSettings("provider"))}>{hasConfig ? "Open folder…" : "Open settings"}</Button>
+                  {hasConfig && <Button variant="secondary" leadingIcon={RiChat3Line} onClick={() => void newThread(false)}>Chat without a project</Button>}
                   {hasConfig && (
                     <Checkbox isSelected={isolate} onChange={(v) => (setIsolate(v), remember("worktree", v ? "1" : "0"))}>
                       Work in a separate git worktree
@@ -248,7 +250,7 @@ export function App({ bridge }: { bridge: Bridge }) {
                 <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-separator-border px-4 py-2.5">
                   <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 basis-48 items-center gap-1.5 text-body-2-regular">
                     <RiFolderLine className="size-4 shrink-0 text-foreground-icon-tertiary" aria-hidden />
-                    <span className="shrink-0 text-text-tertiary" title={open.thread.worktree?.repoRoot ?? open.thread.cwd}>{folderName(open.thread.worktree?.repoRoot ?? open.thread.cwd)}</span>
+                    <span className="shrink-0 text-text-tertiary" title={isChat(open.thread.cwd) ? "No project" : open.thread.worktree?.repoRoot ?? open.thread.cwd}>{isChat(open.thread.cwd) ? "Chat" : folderName(open.thread.worktree?.repoRoot ?? open.thread.cwd)}</span>
                     <RiArrowRightSLine className="size-4 shrink-0 text-foreground-icon-quaternary" aria-hidden />
                     <h2 className="truncate text-body-medium text-text-primary" dir="auto">{open.thread.title || "New thread"}</h2>
                   </nav>
@@ -285,7 +287,7 @@ export function App({ bridge }: { bridge: Bridge }) {
                 )}
                 <Composer busy={busy} onSend={send} onStop={() => void stop()} mode={mode}
                   setMode={(m) => (setMode(m), remember("mode", m))} ctx={ctx} editor={editor} prefill={prefill}
-                  model={open.thread.model} folder={folderName(open.thread.worktree?.repoRoot ?? open.thread.cwd)}
+                  model={open.thread.model} folder={isChat(open.thread.cwd) ? "No project" : folderName(open.thread.worktree?.repoRoot ?? open.thread.cwd)}
                   branch={open.thread.worktree?.branch} />
               </>
             )}
@@ -310,6 +312,10 @@ export function App({ bridge }: { bridge: Bridge }) {
   );
 }
 
+const CHATS = "\0chats";
+/** A thread started without a project lives in the app's own chats folder. */
+const isChat = (cwd: string) => /[\\/]chats[\\/]th_[^\\/]+$/.test(cwd);
+
 /** Threads grouped by project folder, newest first, like an editor's explorer. */
 function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasConfig, onNew, onOpen, onSettings }: {
   bridge: Bridge; threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
@@ -319,7 +325,7 @@ function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasCo
   const upd = useUpdate(bridge);
   const groups = new Map<string, ThreadSummary[]>();
   for (const t of threads) {
-    const key = t.worktree?.repoRoot ?? t.cwd;
+    const key = isChat(t.cwd) ? CHATS : t.worktree?.repoRoot ?? t.cwd;
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   const row = "flex min-h-9 w-full items-center gap-2 rounded-xl px-3 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-border-focus-ring";
@@ -348,7 +354,7 @@ function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasCo
                 className={cx(row, "text-body-medium text-text-primary hover:bg-background-secondary-hover")}>
                 {shut ? <RiFolderLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />
                   : <RiFolderOpenLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />}
-                <span className="truncate">{folderName(dir)}</span>
+                <span className="truncate">{dir === CHATS ? "Chats" : folderName(dir)}</span>
               </button>
               {!shut && list.map((t) => (
                 <button key={t.id} type="button" onClick={() => onOpen(t.id)} title={t.cwd}

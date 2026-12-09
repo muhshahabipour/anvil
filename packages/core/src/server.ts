@@ -6,7 +6,7 @@ import {
 } from "@anvil/protocol";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { runTurn, Thread, type ApprovalRequest } from "./agent.ts";
 import { loadConfig, resolveModel, resolveSecret, stringifyConfig } from "./config.ts";
 import { findSkills } from "./context.ts";
@@ -151,12 +151,13 @@ export class AppServer {
     },
 
     "thread/start": async (p) => {
-      const cwd = resolve(p.cwd);
-      if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new Error(`not a folder: ${cwd}`);
-      const { cwd: _, worktree: isolate, ...overrides } = p;
-      const sel = resolveModel(await this.config(), overrides);
+      const { cwd: given, worktree: isolate, ...overrides } = p;
       const id = newId("th");
-      const wt = isolate ? await createWorktree(cwd, this.opts.dataDir, id) : undefined;
+      const cwd = given ? resolve(given) : join(this.opts.dataDir, "chats", id); // no project: a private empty folder
+      if (!given) await mkdir(cwd, { recursive: true });
+      if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw new Error(`not a folder: ${cwd}`);
+      const sel = resolveModel(await this.config(), overrides);
+      const wt = given && isolate ? await createWorktree(cwd, this.opts.dataDir, id) : undefined;
       const thread = Thread.create(this.store, { id, cwd: wt?.cwd ?? cwd, model: sel.model,
         ...(wt ? { worktree: { branch: wt.branch, repoRoot: wt.repoRoot, base: wt.base } } : {}) });
       this.live.set(thread.summary.id, { thread, overrides });
@@ -232,7 +233,7 @@ export class AppServer {
     "git/pr": async ({ threadId, title, body, draft }) =>
       createPr(this.liveThread(threadId).thread, { ...(title ? { title } : {}), ...(body ? { body } : {}), draft }),
 
-    "skills/list": async ({ cwd }) => ({ skills: findSkills(resolve(cwd), this.opts.dataDir) }),
+    "skills/list": async ({ cwd }) => ({ skills: findSkills(resolve(cwd ?? this.opts.dataDir), this.opts.dataDir) }),
 
     "mcp/list": async () => ({ servers: await this.mcpFor(await this.config()).list() }),
 

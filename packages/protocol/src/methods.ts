@@ -41,7 +41,8 @@ export const clientRequests = {
   },
   "thread/start": {
     params: z.object({
-      cwd: z.string().min(1),
+      /** Omit for a chat without a project: the thread gets its own empty folder in the app's data. */
+      cwd: z.string().min(1).optional(),
       profile: z.string().optional(),
       model: z.string().optional(),
       reasoningEffort: ReasoningEffort.optional(),
@@ -123,7 +124,7 @@ export const clientRequests = {
   },
   "mcp/login": { params: z.object({ server: z.string() }), result: z.object({ authUrl: z.url().optional() }) },
   "skills/list": {
-    params: z.object({ cwd: z.string().min(1) }),
+    params: z.object({ cwd: z.string().min(1).optional() }),
     result: z.object({
       skills: z.array(z.object({ name: z.string(), description: z.string(), path: z.string() })),
     }),
