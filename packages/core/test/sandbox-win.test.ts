@@ -1,4 +1,6 @@
-// Runs the real Windows sandbox helper (packages/sandbox-win). Skipped unless ANVIL_SANDBOX_HELPER points at a built one.
+// Runs the real Windows sandbox helper (packages/sandbox-win). Skipped unless ANVIL_SANDBOX_TEST_HELPER points at a built one.
+// A variable of its own: ANVIL_SANDBOX_HELPER for the whole run would sandbox every other test's commands, and they
+// test the approval flow. node --test runs each file in its own process, so setting it here stays in this file.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -6,8 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runProcess, sandboxHelper, sandboxed, shellArgv } from "../src/index.ts";
 
+if (process.env.ANVIL_SANDBOX_TEST_HELPER) process.env.ANVIL_SANDBOX_HELPER = process.env.ANVIL_SANDBOX_TEST_HELPER;
 const helper = sandboxHelper();
-const skip = helper ? false : "needs Windows and ANVIL_SANDBOX_HELPER";
+const skip = helper ? false : "needs Windows and ANVIL_SANDBOX_TEST_HELPER";
 const run = (roots: string[], cmd: string, cwd: string) =>
   runProcess(sandboxed(helper!, roots, shellArgv(cmd)), cwd, 120_000, new AbortController().signal, () => {});
 
