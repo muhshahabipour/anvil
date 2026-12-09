@@ -277,5 +277,6 @@ test("replies: markdown, file links that open in an editor, web links, copy", { 
   await page.getByRole("heading", { name: "Retry policy", exact: true }).hover();
   await page.getByRole("button", { name: "Copy reply" }).click();
   await page.getByRole("button", { name: "Copied" }).waitFor();
-  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), reply);
+  // Windows hands clipboard text back with \r\n line ends.
+  assert.equal((await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, "\n"), reply);
 });
