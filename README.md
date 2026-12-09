@@ -49,12 +49,15 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.1](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.1)**
+**New in [v0.1.2](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.2)**
 
-- **Windows sandbox**: in Read only and Auto, shell commands run in a sandbox that can write only inside the project,
-  so they no longer need approval one by one ([how it works](#try-it-against-your-provider)).
-- **macOS**: the app is properly signed, so macOS no longer says it is damaged. On 0.1.0 it did: install 0.1.1 over it,
-  or run `xattr -cr /Applications/Anvil.app` once.
+- **Terminal**: `anvil` is now an interactive app in the terminal, with approvals, diffs, `@file` and slash commands.
+  Install it with npm ([details](#terminal)).
+- **Replies**: full markdown with tables, numbered lists and highlighted code. File paths like `src/app.ts:42` and web
+  links are clickable; code blocks and replies have a Copy button.
+
+In [v0.1.1](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.1): the Windows sandbox, and macOS no longer
+says the app is damaged (on 0.1.0, run `xattr -cr /Applications/Anvil.app` once).
 
 ## What it does
 
@@ -248,7 +251,7 @@ SecretStorage, so a key entered in one has to be entered once in the other (`env
 ## Terminal
 
 ```bash
-npm install -g https://github.com/muhshahabipour/anvil/releases/download/v<version>/anvil-cli-<version>.tgz  # from v0.1.2
+npm install -g https://github.com/muhshahabipour/anvil/releases/download/v0.1.2/anvil-cli-0.1.2.tgz
 cd my-project && anvil                  # or: anvil "fix the failing test"
 ```
 
