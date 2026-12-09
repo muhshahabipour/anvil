@@ -9,4 +9,14 @@ contextBridge.exposeInMainWorld("anvil", {
   pickFolder: (): Promise<string | undefined> => ipcRenderer.invoke("pick-folder"),
   setSecret: (name: string, value: string): Promise<void> => ipcRenderer.invoke("set-secret", name, value),
   openFile: (path: string, line?: number): Promise<boolean> => ipcRenderer.invoke("open-file", path, line),
+  update: {
+    get: () => ipcRenderer.invoke("update-get"),
+    on: (cb: (u: unknown) => void) => {
+      ipcRenderer.on("update", (_e, u: unknown) => cb(u));
+    },
+    check: (): Promise<void> => ipcRenderer.invoke("update-check"),
+    download: (): Promise<void> => ipcRenderer.invoke("update-download"),
+    install: (): Promise<void> => ipcRenderer.invoke("update-install"),
+    openRelease: (): Promise<void> => ipcRenderer.invoke("update-release"),
+  },
 });

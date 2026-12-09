@@ -1,7 +1,7 @@
 // Electron main process: owns the window, spawns anvil-core, pipes JSON-RPC lines, keeps API keys encrypted (DPAPI).
 import { app, BrowserWindow, dialog, ipcMain, Notification, safeStorage, shell } from "electron";
 import { spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { autoUpdater } from "electron-updater";
 import { isAbsolute, join } from "node:path";
 import { paths } from "@anvil/core/config";
@@ -26,6 +26,29 @@ const log = (() => {
   return (s: string) => out.write(`${new Date().toISOString()} ${s.endsWith("\n") ? s : s + "\n"}`);
 })();
 process.on("uncaughtException", (e) => log(`[main] uncaught: ${e.stack ?? e}`));
+
+// The built-in browser: a separate Anvil window the agent's browser tool drives over the DevTools protocol. The debugging
+// port listens on 127.0.0.1 only, on a random port per launch. ANVIL_NO_BUILTIN_BROWSER=1 leaves it off.
+const CDP_PORT = process.env.ANVIL_NO_BUILTIN_BROWSER ? 0 : 20_000 + Math.floor(Math.random() * 30_000);
+if (CDP_PORT) app.commandLine.appendSwitch("remote-debugging-port", String(CDP_PORT));
+const ENDPOINT = join(paths().data, "browser-endpoint.json");
+let browserWin: BrowserWindow | null = null;
+
+async function setupBrowser() {
+  if (!CDP_PORT) return;
+  browserWin = new BrowserWindow({ show: false, width: 1100, height: 800, title: "Anvil Browser",
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: "persist:anvil-browser" } });
+  browserWin.on("close", (e) => { if (!stopping) { e.preventDefault(); browserWin?.hide(); } }); // keep it for the next page
+  browserWin.webContents.setWindowOpenHandler(({ url }) => (/^https?:/.test(url) && void browserWin?.loadURL(url), { action: "deny" }));
+  await browserWin.loadURL("data:text/html,<title>anvil-browser</title><body style='font:14px system-ui;color:#888;padding:2em'>Anvil Browser");
+  const targets = (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json`)).json()) as { id: string; title: string }[];
+  const mine = targets.find((t) => t.title === "anvil-browser");
+  if (!mine) return log("[browser] could not find its own page target");
+  writeFileSync(ENDPOINT, JSON.stringify({ port: CDP_PORT, targetId: mine.id }));
+  browserWin.webContents.on("did-start-navigation", (_e, url) => {
+    if (/^https?:/.test(url) && browserWin && !browserWin.isVisible()) browserWin.showInactive(); // appears when the agent first uses it
+  });
+}
 
 let win: BrowserWindow | null = null;
 let core: ChildProcess | null = null;
@@ -186,24 +209,81 @@ app.whenReady().then(() => {
   if (!existsSync(SERVER)) throw new Error(`missing ${SERVER}; run the build first`);
   startCore();
   createWindow();
-  checkForUpdates();
+  setupUpdates();
+  // After the main window has loaded, so it stays the app's first window.
+  win?.webContents.once("did-finish-load", () => setupBrowser().catch((e: Error) => log(`[browser] ${e.message}`)));
 });
 
 /**
- * Installed builds check GitHub Releases for a newer version, download it in the background and install on quit.
- * Dev runs and portable profiles (ANVIL_HOME) skip it; ANVIL_NO_UPDATE=1 turns it off.
+ * Updates: installed builds look at GitHub Releases, tell the window when a newer version exists, and download it only
+ * when the user presses Update; it then installs on restart (or on quit). Dev runs and portable profiles (ANVIL_HOME)
+ * skip it; ANVIL_NO_UPDATE=1 turns it off. ANVIL_FAKE_UPDATE=<version> pretends that version is out (for the e2e test).
  */
-function checkForUpdates() {
-  if (!app.isPackaged || process.env.ANVIL_HOME || process.env.ANVIL_NO_UPDATE) return;
+type UpdateInfo = { state: string; [k: string]: unknown };
+let update: UpdateInfo = { state: "idle" };
+const FAKE_UPDATE = process.env.ANVIL_FAKE_UPDATE;
+const RELEASES = "https://github.com/muhshahabipour/anvil/releases/latest";
+const canUpdate = () => !!FAKE_UPDATE || (app.isPackaged && !process.env.ANVIL_HOME && !process.env.ANVIL_NO_UPDATE);
+const setUpdate = (u: UpdateInfo) => {
+  update = u;
+  win?.webContents.send("update", u);
+};
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function setupUpdates() {
+  autoUpdater.autoDownload = false;
   autoUpdater.logger = { info: (m: unknown) => log(`[update] ${m}`), warn: (m: unknown) => log(`[update] ${m}`),
     error: (m: unknown) => log(`[update] ${m}`), debug: () => {} };
-  autoUpdater.on("update-downloaded", (u) => {
-    if (Notification.isSupported()) new Notification({ title: "Anvil update ready", body: `Version ${u.version} installs when you quit.` }).show();
-  });
-  autoUpdater.checkForUpdatesAndNotify().catch((e: Error) => log(`[update] check failed: ${e.message}`));
+  autoUpdater.on("checking-for-update", () => setUpdate({ state: "checking" }));
+  autoUpdater.on("update-available", (i) => setUpdate({ state: "available", version: i.version }));
+  autoUpdater.on("update-not-available", () => setUpdate({ state: "uptodate" }));
+  autoUpdater.on("download-progress", (p) => setUpdate({ state: "downloading", version: String(update.version ?? ""), percent: Math.round(p.percent) }));
+  autoUpdater.on("update-downloaded", (i) => setUpdate({ state: "ready", version: i.version }));
+  autoUpdater.on("error", (e) => setUpdate({ state: "error", message: e.message, version: update.version }));
+  if (!canUpdate()) return;
+  void checkUpdate();
+  setInterval(() => { if (update.state === "idle" || update.state === "uptodate") void checkUpdate(); }, 6 * 3600_000).unref();
 }
+
+async function checkUpdate() {
+  if (!canUpdate()) return setUpdate({ state: "unavailable" });
+  if (FAKE_UPDATE) {
+    setUpdate({ state: "checking" });
+    await wait(150);
+    return setUpdate(FAKE_UPDATE === "none" ? { state: "uptodate" } : { state: "available", version: FAKE_UPDATE });
+  }
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (e) {
+    setUpdate({ state: "error", message: (e as Error).message });
+  }
+}
+
+async function downloadUpdate() {
+  const version = String(update.version ?? "");
+  if (FAKE_UPDATE) {
+    for (const percent of [10, 60, 100]) { setUpdate({ state: "downloading", version, percent }); await wait(150); }
+    return setUpdate({ state: "ready", version });
+  }
+  setUpdate({ state: "downloading", version, percent: 0 });
+  try {
+    await autoUpdater.downloadUpdate();
+  } catch (e) {
+    setUpdate({ state: "error", message: (e as Error).message, version });
+  }
+}
+
+ipcMain.handle("update-get", () => update);
+ipcMain.handle("update-check", () => checkUpdate());
+ipcMain.handle("update-download", () => downloadUpdate());
+ipcMain.handle("update-install", () => {
+  if (FAKE_UPDATE) return void ((globalThis as { installed?: boolean }).installed = true);
+  setImmediate(() => autoUpdater.quitAndInstall());
+});
+ipcMain.handle("update-release", () => shell.openExternal(RELEASES));
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
   stopping = true;
+  rmSync(ENDPOINT, { force: true });
   core?.stdin?.end(); // the server stops running turns when stdin closes
 });

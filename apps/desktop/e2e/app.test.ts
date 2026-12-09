@@ -246,6 +246,22 @@ test("replies: markdown, file links that open in an editor, web links, copy", { 
 
   await page.getByRole("button", { name: "Open folder…" }).click();
   const box = page.getByRole("textbox", { name: "Message", exact: true });
+
+  // The composer is one slim row that grows taller with the text; the model and Send stay at its right.
+  const bar = box.locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]");
+  const slim = (await bar.boundingBox())!;
+  assert.ok(slim.height < 60, `slim when empty (${slim.height}px)`);
+  const model = (await page.getByTitle("Model").boundingBox())!;
+  assert.ok(model.x > (await box.boundingBox())!.x + 100, "the model is on the right");
+  await box.fill(Array.from({ length: 6 }, (_, i) => `line ${i + 1} of a longer request`).join("\n"));
+  const grown = (await bar.boundingBox())!;
+  assert.ok(grown.height > slim.height + 60, `grows with the text (${slim.height} -> ${grown.height}px)`);
+  const send = (await page.getByRole("button", { name: "Send" }).boundingBox())!;
+  assert.ok(send.y + send.height <= grown.y + grown.height && send.x + send.width <= grown.x + grown.width, "Send stays inside the bar");
+  await page.screenshot({ path: join(SHOTS, "12-composer-long.png") });
+  await box.fill("");
+  assert.equal(Math.round((await bar.boundingBox())!.height), Math.round(slim.height), "shrinks back");
+
   await box.fill("Where is the retry policy?");
   await box.press("Enter");
   // The reply streams in; its copy button appears once it is complete.
@@ -281,4 +297,96 @@ test("replies: markdown, file links that open in an editor, web links, copy", { 
   await page.getByRole("button", { name: "Copied" }).waitFor();
   // Windows hands clipboard text back with \r\n line ends.
   assert.equal((await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, "\n"), reply);
+});
+
+test("in-app update: shows a new version, downloads it, offers a restart", { timeout: 60_000 }, async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP],
+    env: { ...process.env, ANVIL_HOME: home, ANVIL_FAKE_UPDATE: "9.9.9" } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+  const dialog = page.getByRole("heading", { name: "Model provider", exact: true });
+  await dialog.waitFor();
+  await page.keyboard.press("Escape"); // first run opens Settings; close it to reach the sidebar
+  await dialog.waitFor({ state: "hidden" });
+  const card = page.getByRole("status", { name: "Update" });
+  await card.getByText("Version 9.9.9 is available.").waitFor();
+  await page.screenshot({ path: join(SHOTS, "13-update.png") });
+  await card.getByRole("button", { name: "Update" }).click();
+  await card.getByRole("button", { name: "Restart to update" }).waitFor();
+  await card.getByRole("button", { name: "Restart to update" }).click();
+  assert.equal(await app.evaluate(() => (globalThis as { installed?: boolean }).installed), true);
+});
+
+test("no project: chat without a folder, skills listed in Settings", { timeout: 60_000 }, async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const fp = await startFakeProvider({ script: [{ text: "Hello from a chat." }] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+  mkdirSync(join(home, "skills", "release-notes"), { recursive: true });
+  writeFileSync(join(home, "skills", "release-notes", "SKILL.md"), "---\nname: release-notes\ndescription: Write release notes from a list of changes\n---\nBe brief.\n");
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  await page.getByRole("button", { name: "Chat without a project" }).click();
+  await page.getByRole("textbox", { name: "Message", exact: true }).fill("hi");
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByText("Hello from a chat.").waitFor();
+  await page.getByText("No project").first().waitFor();
+  await page.getByRole("button", { name: "Chats" }).waitFor();
+  await page.screenshot({ path: join(SHOTS, "14-chat-no-project.png") });
+
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Skills" }).click();
+  await page.getByText("Write release notes from a list of changes").waitFor();
+  await page.screenshot({ path: join(SHOTS, "15-skills.png") });
+});
+
+test("built-in browser: the agent opens a page in the app's own browser window", { timeout: 90_000 }, async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const { createServer } = await import("node:http");
+  const site = createServer((_q, r) => r.setHeader("content-type", "text/html").end("<title>Demo site</title><h1>Hello from the site</h1>"));
+  await new Promise<void>((ok) => site.listen(0, "127.0.0.1", ok));
+  t.after(() => site.close());
+  const url = `http://127.0.0.1:${(site.address() as { port: number }).port}/`;
+  const fp = await startFakeProvider({ script: [
+    { toolCalls: [{ name: "browser", arguments: { action: "open", url } }] },
+    { toolCalls: [{ name: "browser", arguments: { action: "snapshot" } }] },
+    { text: "The page says hello." },
+  ] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const ws = mkdtempSync(join(tmpdir(), "anvil-e2e-ws-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+  }, ws);
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+  await page.getByRole("button", { name: "Open folder…" }).click();
+  const box = page.getByRole("textbox", { name: "Message", exact: true });
+  await box.fill("Open the demo site and tell me what it says.");
+  await box.press("Enter");
+  await page.getByRole("heading", { name: /Use browser · open\?/ }).waitFor({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Allow", exact: true }).click();
+  await page.getByText("The page says hello.").waitFor({ timeout: 30_000 });
+  const win = app.windows().find((w) => w !== page)!;
+  await win.getByRole("heading", { name: "Hello from the site" }).waitFor();
+  assert.equal(await win.title(), "Demo site");
+  await page.screenshot({ path: join(SHOTS, "16-browser-used.png") });
 });

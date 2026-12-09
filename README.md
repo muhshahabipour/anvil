@@ -191,6 +191,13 @@ provider = "brave"            # brave | tavily | searxng
 api_key_ref = "env:BRAVE_KEY" # searxng: url = "https://search.example.com" instead
 ```
 
+- **browser**: the agent can open pages, read them,
+  click, fill fields and take screenshots in a real browser window you can watch. Opening a site, clicking and typing each ask
+  first (you can allow a site or an action for the session); reading and screenshots do not. Only http(s) pages open, and page
+  text is handed to the model as untrusted data.
+  In the desktop app this is Anvil's own browser window (hidden until the agent first opens a page; it listens for the
+  DevTools protocol on 127.0.0.1 only, on a random port; `ANVIL_NO_BUILTIN_BROWSER=1` turns it off). In the CLI and VS Code
+  it uses an installed Chrome or Edge (`ANVIL_BROWSER` points at another one).
 - **Notifications**: a system notification when a turn ends or needs approval while the app is in the background;
   in VS Code, a message with "Open" when the panel is hidden.
 
