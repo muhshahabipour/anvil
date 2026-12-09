@@ -1,17 +1,31 @@
 // Approval engine: decides run / ask / deny for each command and patch, from sandbox mode + approval policy.
 import type { ApprovalPolicy, SandboxMode } from "@anvil/protocol";
-import { realpathSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 
-export type Policy = { approvalPolicy: ApprovalPolicy; sandboxMode: SandboxMode; writableRoots: string[] };
+/** osSandbox: shell commands run through the Windows sandbox helper, so read-only / workspace-write are enforced. */
+export type Policy = { approvalPolicy: ApprovalPolicy; sandboxMode: SandboxMode; writableRoots: string[]; osSandbox?: boolean };
 /** What the user approved "for this session": command prefixes and file paths. In memory only. */
 export type SessionRules = { commandPrefixes: string[]; paths: Set<string> };
 export type Verdict = "run" | "ask" | "deny";
 
-// shortcut: no OS-level sandbox yet (the Windows restricted-token helper needs a Windows build machine).
-// Until it exists, read-only and workspace-write cannot be enforced for shell commands, so any command
-// that is not known to be read-only is asked about (or denied when approval_policy = "never").
-export const SANDBOX_AVAILABLE = false;
+/**
+ * The Windows sandbox helper (packages/sandbox-win), found through ANVIL_SANDBOX_HELPER, which the hosts set.
+ * shortcut: Windows only; on macOS and Linux, and without the helper, commands not known to be read-only
+ * are asked about instead (or denied when approval_policy = "never"). Add Seatbelt / Landlock to cover them.
+ */
+export function sandboxHelper(): string | undefined {
+  const h = process.env.ANVIL_SANDBOX_HELPER;
+  return process.platform === "win32" && h && existsSync(h) ? h : undefined;
+}
+
+/** Writable temp folder for sandboxed commands (their TEMP/TMP): a folder of its own, not all of %TEMP%. */
+export function sandboxTemp(): string {
+  const dir = join(tmpdir(), "anvil-sandbox");
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
 
 // Anything that chains, redirects, substitutes or expands makes a command "unknown".
 const OPERATORS = /[;&|<>`$(){}\r\n]/;
@@ -37,12 +51,19 @@ export function prefixRule(cmd: string): string {
   return b && !b.startsWith("-") ? `${a} ${b}` : a;
 }
 
-export function decideExec(cmd: string, p: Policy, s: SessionRules): Verdict {
+/** Session rule for an approved command; escalated (outside the sandbox) approvals are kept apart with a "!". */
+export const sessionRule = (cmd: string, escalate: boolean) => (escalate ? "!" : "") + prefixRule(cmd);
+
+/** `escalate`: the model asked to run outside the sandbox, which always needs approval (or full access). */
+export function decideExec(cmd: string, p: Policy, s: SessionRules, escalate = false): Verdict {
   const c = cmd.trim();
-  if (!OPERATORS.test(c) && s.commandPrefixes.some((pre) => c === pre || c.startsWith(pre + " "))) return "run";
+  const approved = s.commandPrefixes.filter((pre) => pre.startsWith("!") === escalate).map((pre) => pre.replace(/^!/, ""));
+  if (!OPERATORS.test(c) && approved.some((pre) => c === pre || c.startsWith(pre + " "))) return "run";
+  if (p.sandboxMode === "full-access" && p.approvalPolicy !== "untrusted") return "run";
   const safe = isKnownSafe(c);
-  if (p.approvalPolicy === "untrusted") return safe ? "run" : "ask";
-  if (p.sandboxMode === "full-access" || safe || SANDBOX_AVAILABLE) return "run";
+  if (p.approvalPolicy === "untrusted") return safe && !escalate ? "run" : "ask";
+  if (p.osSandbox && !escalate) return "run"; // the sandbox enforces read-only / workspace-write
+  if (safe && !escalate) return "run";
   return p.approvalPolicy === "never" ? "deny" : "ask";
 }
 

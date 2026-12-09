@@ -52,7 +52,16 @@
         }
       ],
       "artifactName": "Anvil-Setup-${version}-${arch}.${ext}",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "extraResources": [
+        {
+          "from": "../../packages/sandbox-win/dist/${arch}",
+          "to": ".",
+          "filter": [
+            "anvil-sandbox.exe"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,

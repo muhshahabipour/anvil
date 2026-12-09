@@ -20,7 +20,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - name: Build and unit-test the Windows sandbox helper
+        if: runner.os == 'Windows'
+        run: node packages/sandbox-win/build.mjs --test
       - run: pnpm test
+        env:
+          ANVIL_SANDBOX_HELPER: ${{ github.workspace }}/packages/sandbox-win/dist/x64/anvil-sandbox.exe
 
   desktop:
     runs-on: windows-latest
@@ -32,6 +37,7 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node packages/sandbox-win/build.mjs
       - run: pnpm --filter @anvil/desktop e2e
         env:
           E2E_SHOTS: ${{ runner.temp }}/shots
