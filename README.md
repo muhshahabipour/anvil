@@ -45,11 +45,14 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 | macOS 12+ | `Anvil-<version>-mac-arm64.dmg` (Intel: `-mac-x64.dmg`) | Not notarized: the first time, **System Settings → Privacy & Security → Open Anyway** ([details](docs/USER_GUIDE.md#1-install)) |
 | Linux | `Anvil-<version>-linux-x86_64.AppImage` or `-amd64.deb` (ARM: `-arm64`) | AppImage: `chmod +x` and run; deb: `sudo apt install ./Anvil-*.deb` |
 | VS Code | `anvil-vscode-<version>.vsix` | Extensions → `...` → **Install from VSIX** |
-| Terminal | `anvil-coding-agent-<version>.tgz` | Node 22+: `npm install -g <link to the file>`, then run `anvil` ([details](#terminal)) |
+| Terminal | `npm install -g anvil-coding-agent` (or the `anvil-coding-agent-<version>.tgz` file) | Node 22+; then run `anvil` ([details](#terminal)) |
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.4](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.4)**
+**New in [v0.1.5](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.5)**: the terminal app is on npm
+(`npm install -g anvil-coding-agent`); the code is now MIT licensed.
+
+**In [v0.1.4](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.4)**
 
 - **Browser**: the agent can open pages, read them, click, fill fields and take screenshots, in Anvil's own browser window
   (desktop) or an installed Chrome/Edge. Every open, click and typed text asks first.
@@ -262,7 +265,7 @@ SecretStorage, so a key entered in one has to be entered once in the other (`env
 ## Terminal
 
 ```bash
-npm install -g https://github.com/muhshahabipour/anvil/releases/download/v0.1.4/anvil-cli-0.1.4.tgz
+npm install -g anvil-coding-agent
 cd my-project && anvil                  # or: anvil "fix the failing test"
 ```
 
