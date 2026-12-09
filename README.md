@@ -67,7 +67,7 @@ says the app is damaged (on 0.1.0, run `xattr -cr /Applications/Anvil.app` once)
 - **You stay in control**: Read only, Auto or Full access; every command or edit outside the rules waits for your
   approval. On Windows, commands run in a sandbox that can only write inside the project.
 - **Replies you can act on**: full markdown (tables, lists, highlighted code with a Copy button). File paths like
-  `src/app.ts:42` open the file at that line; web links open in the browser.
+  `src/app.ts:42` open the file at that line; web links open in the browser. Every reply and code block has a Copy button.
 - **Review like a pull request**: a Changes panel with per-file and per-hunk revert, undo per turn, and commits that
   include only the agent's files.
 - **Parallel and isolated**: each thread can work in its own git worktree, then apply back or open a draft PR.
@@ -260,8 +260,8 @@ and links you can Cmd/Ctrl+click (in terminals that support links: iTerm2, VS Co
 Ghostty, GNOME); coloured diffs, commands with their output, the plan, and approvals you answer with `y`/`a`/`n`.
 
 - `@path` attaches a file (Tab completes it). Typing while it works adds to the running request. Esc stops it.
-- `/help`, `/new`, `/resume [id]`, `/model <id>`, `/mode read-only|auto|full`, `/diff`, `/undo`, `/review [branch]`,
-  `/init`, `/compact`, `/status`, `/quit`. Ctrl+C twice exits; `anvil --resume <id>` continues a conversation.
+- `/help`, `/new`, `/resume [id]`, `/model <id>`, `/mode read-only|auto|full`, `/copy` (the last reply as markdown;
+  `/copy code` its last code block), `/diff`, `/undo`, `/review [branch]`, `/init`, `/compact`, `/status`, `/quit`. Ctrl+C twice exits; `anvil --resume <id>` continues a conversation.
 - It reads the same `config.toml` and history as the desktop app and VS Code. Keys saved in the desktop app are
   encrypted for that app only, so give the CLI its key as `api_key_ref = "env:NAME"`.
 - From this repo: `node apps/cli/src/cli.ts`. `node apps/cli/build.mjs` makes the `.tgz` (one file, no dependencies).

@@ -155,6 +155,11 @@ export function markdown(text: string, o: MdOptions): string {
   return block(marked.lexer(text, { gfm: true }), "").join("\n");
 }
 
+/** The fenced code blocks of a markdown text, in order, as the model wrote them. */
+export function codeBlocks(text: string): string[] {
+  return marked.lexer(text, { gfm: true }).flatMap((t) => (t.type === "code" ? [(t as Tokens.Code).text] : []));
+}
+
 /** A unified diff, coloured: additions green, removals red, hunk headers cyan. At most `max` lines. */
 export function diff(unified: string, p: Paint, max = 40): string {
   const lines = unified.replace(/\n$/, "").split("\n").filter((l) => !/^(diff --git|index |--- |\+\+\+ )/.test(l));

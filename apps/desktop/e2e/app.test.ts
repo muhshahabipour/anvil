@@ -274,8 +274,10 @@ test("replies: markdown, file links that open in an editor, web links, copy", { 
   await page.waitForTimeout(300);
   assert.equal((await opened()).at(-1), "https://example.com/retries");
 
-  await page.getByRole("heading", { name: "Retry policy", exact: true }).hover();
-  await page.getByRole("button", { name: "Copy reply" }).click();
+  // The button is always there, not only under the pointer (the mouse is elsewhere now).
+  const copy = page.getByRole("button", { name: "Copy reply" });
+  assert.equal(await copy.evaluate((el) => getComputedStyle(el.parentElement!).opacity), "1");
+  await copy.click();
   await page.getByRole("button", { name: "Copied" }).waitFor();
   // Windows hands clipboard text back with \r\n line ends.
   assert.equal((await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, "\n"), reply);
