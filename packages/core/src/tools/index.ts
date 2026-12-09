@@ -10,7 +10,7 @@ import { PATCH_FORMAT, commit, parsePatch, planPatch } from "./patch.ts";
 import { shellTool } from "./shell.ts";
 import { webSearchTool } from "./web-search.ts";
 
-export { shellTool, runProcess, shellArgv, truncateMiddle } from "./shell.ts";
+export { shellTool, runProcess, sandboxed, shellArgv, truncateMiddle } from "./shell.ts";
 export { parsePatch, planPatch, applyHunks, commit, hunksFromUnified, type JournalEntry } from "./patch.ts";
 
 export const applyPatchTool = defineTool({

@@ -6,3 +6,5 @@ dist/
 *.vsix
 release/
 apps/desktop/build/
+packages/sandbox-win/target/
+apps/vscode/bin/

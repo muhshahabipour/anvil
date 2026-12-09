@@ -4,12 +4,11 @@ import type {
   ThreadSummary, TokenUsage, UserInput,
 } from "@anvil/protocol";
 import { readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { extname, resolve } from "node:path";
 import { z } from "zod";
 import { COMPACT_AT, compactedHistory, isContextOverflow, summarize } from "./compact.ts";
 import { expandCommand, systemPrompt } from "./context.ts";
-import type { Policy, SessionRules } from "./policy.ts";
+import { sandboxHelper, sandboxTemp, type Policy, type SessionRules } from "./policy.ts";
 import type { JournalEntry } from "./tools/patch.ts";
 import { newId, type Store } from "./store.ts";
 import type { Emit, Msg, Part, Provider, ToolCall, ToolSpec, Usage } from "./types.ts";
@@ -185,7 +184,8 @@ export async function runTurn(thread: Thread, input: UserInput[], deps: TurnDeps
   const policy: Policy = {
     approvalPolicy: deps.policy?.approvalPolicy ?? "on-request",
     sandboxMode: deps.policy?.sandboxMode ?? "workspace-write",
-    writableRoots: [cwd, tmpdir()],
+    writableRoots: [cwd, sandboxTemp()],
+    osSandbox: !!sandboxHelper(),
   };
   const ask = (req: ApprovalRequest) => (deps.approve ? deps.approve(req) : Promise.resolve<ApprovalDecision>("deny"));
   const ctx: ToolContext = {

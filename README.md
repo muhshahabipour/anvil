@@ -120,9 +120,17 @@ The agent has `shell`, `apply_patch`, `update_plan`, `read_file`, `list_dir` (an
 `supports_images = true`). Approvals are asked on the terminal: `-s read-only|workspace-write|full-access`,
 `-a untrusted|on-request|never`.
 
-**Sandbox status:** there is no OS-level sandbox yet on any platform.
-Until then only known read-only commands run unasked in `read-only`/`workspace-write`; everything else asks
-(or is denied under `never`). Patches inside the workspace and the temp dir apply without asking in `workspace-write`.
+**Sandbox:** on Windows, shell commands run through `anvil-sandbox.exe` ([packages/sandbox-win](packages/sandbox-win)):
+a write-restricted token whose own SID may write only to the workspace and `%TEMP%\anvil-sandbox`
+(none at all in `read-only`), inside a Job Object that ends whatever the command started. Reads are not restricted,
+and neither is the network. The first command in a project grants that SID Modify on the folder once, which takes a
+moment on a big tree. When the sandbox blocks something, the agent can ask to run that command outside it
+(`escalate`), which always needs your approval. On macOS and Linux there is no OS sandbox yet: only known read-only
+commands run unasked; everything else asks (or is denied under `never`). Patches inside the workspace apply without
+asking in `workspace-write` everywhere.
+
+Build the helper on Windows (Rust + MSVC) with `node packages/sandbox-win/build.mjs`; the core finds it through
+`ANVIL_SANDBOX_HELPER`, which the desktop app and the extension set.
 
 ## Context and extensions
 
