@@ -3,7 +3,7 @@
   "displayName": "Anvil",
   "description": "Coding agent that works with any model provider you configure",
   "version": "0.1.0",
-  "publisher": "anvil",
+  "publisher": "anvil-coding-agent",
   "private": true,
   "type": "module",
   "license": "MIT",

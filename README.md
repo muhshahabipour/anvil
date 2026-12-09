@@ -288,7 +288,7 @@ release, builds every platform into it in parallel, and publishes it only when a
 | macOS dmg + zip, arm64 + x64 | nothing (ad-hoc signed; Developer ID signing and notarization are not set up) |
 | Linux AppImage + deb, x64 + arm64 | nothing |
 | `.vsix` on the GitHub Release, with the sandbox helper | nothing (packaged on Windows to build the helper) |
-| VS Code Marketplace | `VSCE_PAT`, and set `publisher` in `apps/vscode/package.json` to your publisher id |
+| VS Code Marketplace | `VSCE_PAT` (publisher id: `anvil-coding-agent`) |
 | Open VSX | `OVSX_PAT` |
 
 Installed desktop builds check for updates at start and install them on quit (`ANVIL_NO_UPDATE=1` turns that off).
