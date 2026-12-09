@@ -66,9 +66,15 @@ class Chrome {
     let err = "";
     this.proc.stderr?.on("data", (d) => (err = (err + d).slice(-400)));
     this.proc.on("exit", () => { this.proc = undefined; this.ws = undefined; });
-    for (let i = 0; i < 300 && !existsSync(port); i++) await new Promise((r) => setTimeout(r, 100));
-    if (!existsSync(port)) throw new Error(`the browser did not start${err ? `: ${err.trim()}` : ""}`);
-    const [p] = readFileSync(port, "utf8").split("\n");
+    let p = "";
+    for (let i = 0; i < 300 && !p; i++) {
+      try {
+        p = readFileSync(port, "utf8").split("\n")[0] ?? ""; // on Windows the file can be locked while Chrome writes it: retry
+      } catch {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+    if (!p) throw new Error(`the browser did not start${err ? `: ${err.trim()}` : ""}`);
     const targets = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
     const page = targets.find((t) => t.type === "page");
     if (!page) throw new Error("no browser page");
