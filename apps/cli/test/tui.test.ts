@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { createElement } from "react";
 import { render } from "ink-testing-library";
 import { startFakeProvider } from "@anvil/fake-provider";
@@ -19,7 +20,7 @@ test("markdown: tables, lists, links and file paths for the terminal", () => {
   assert.match(out, /1\. one\n2\. two/);
   // With hyperlinks, a file path points at the file (with its line) and a web link at its URL.
   const linked = markdown("`src/a.ts:3` [docs](https://x.dev)", { cwd: "/w", width: 80, style: { color: true, links: true } });
-  assert.ok(linked.includes("\x1b]8;;file:///w/src/a.ts#L3\x1b\\src/a.ts:3"));
+  assert.ok(linked.includes(`\x1b]8;;${pathToFileURL(resolve("/w", "src/a.ts")).href}#L3\x1b\\src/a.ts:3`));
   assert.ok(linked.includes("\x1b]8;;https://x.dev\x1b\\docs"));
   assert.equal(visible(linked), "src/a.ts:3 docs".length);
 });

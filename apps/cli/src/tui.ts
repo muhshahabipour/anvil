@@ -65,11 +65,12 @@ const commonPrefix = (xs: string[], fallback: string) =>
   xs.length ? xs.reduce((a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return a.slice(0, i); }) : fallback;
 
 type Line = { key: string; text: string };
+const tilde = (path: string) => (process.env.HOME && path.startsWith(process.env.HOME) ? "~" + path.slice(process.env.HOME.length) : path);
 type Ask = { req: Approval; answer: (d: ApprovalDecision) => void };
 
 function approvalText(a: Approval, p: ReturnType<typeof painter>): string {
   if (a.method === "approval/exec") {
-    return `${p.bold("Run this command?")}\n  ${p.bold("$ " + shownCommand(a.params.command))}\n  ${p.gray("in " + a.params.cwd)}`
+    return `${p.bold("Run this command?")}\n  ${p.bold("$ " + shownCommand(a.params.command))}\n  ${p.gray("in " + tilde(a.params.cwd))}`
       + (a.params.reason ? `\n  ${p.gray("why: " + a.params.reason)}` : "");
   }
   if (a.method === "approval/mcp") {
@@ -90,9 +91,14 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
   const [lines, setLines] = useState<Line[]>([]);
   const [live, setLive] = useState<Item[]>([]);
   const [thread, setThread] = useState<ThreadSummary>();
-  const [turnId, setTurnId] = useState<string>();
+  // Like the composer line: key handlers read these from refs, since a key can arrive before the render that shows them.
+  const [turnId, setTurnState] = useState<string>();
+  const turnRef = useRef<string>(undefined);
+  const setTurnId = (id?: string) => { turnRef.current = id; setTurnState(id); };
   const [usage, setUsage] = useState<TokenUsage>();
-  const [ask, setAsk] = useState<Ask>();
+  const [ask, setAskState] = useState<Ask>();
+  const askRef = useRef<Ask>(undefined);
+  const setAsk = (a?: Ask) => { askRef.current = a; setAskState(a); };
   const [input, setInputState] = useState("");
   // Keys can arrive faster than renders (a paste then Enter): handlers read the line from here, not from the render.
   const line = useRef("");
@@ -182,6 +188,7 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
   async function send(text: string) {
     const t = threadRef.current ?? await newThread();
     const input = toInput(text);
+    const turnId = turnRef.current;
     if (turnId) {
       // Typed while the agent works: steer the running turn.
       await client.request("turn/steer", { threadId: t.id, turnId, input });
@@ -291,6 +298,8 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
 
   useInput((ch, key) => {
     quitArmed.current = quitArmed.current && key.ctrl && ch === "c";
+    const ask = askRef.current;
+    const turnId = turnRef.current;
     if (ask) {
       const d: ApprovalDecision | undefined = ch === "y" || key.return ? "approve" : ch === "a" ? "approve_for_session"
         : ch === "n" ? "deny" : ch === "q" || key.escape || (key.ctrl && ch === "c") ? "abort" : undefined;
@@ -333,7 +342,7 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
   });
 
   const spinner = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[tick % 10];
-  const status = [model ?? thread?.model, mode, cwd.replace(process.env.HOME ?? "\0", "~"), ctx(usage)].filter(Boolean).join(" · ");
+  const status = [model ?? thread?.model, mode, tilde(cwd), ctx(usage)].filter(Boolean).join(" · ");
   return h(Box, { flexDirection: "column" },
     h(Static, { items: lines, children: (l: unknown) => h(Box, { key: (l as Line).key, paddingBottom: 1 }, h(Text, null, (l as Line).text)) }),
     ...live.map((i) => h(Box, { key: i.id, paddingBottom: 1 }, h(Text, null, renderItem(i, { ...md, live: true })))),
