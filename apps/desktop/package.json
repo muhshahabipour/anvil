@@ -12,7 +12,9 @@
     "e2e": "node build.mjs && node --test e2e/*.test.ts",
     "dist:win": "node build.mjs --prod && electron-builder --win --publish never",
     "dist:dir": "node build.mjs --prod && electron-builder --dir --publish never",
-    "screenshots": "node build.mjs && node scripts/screenshots.mjs"
+    "screenshots": "node build.mjs && node scripts/screenshots.mjs",
+    "dist:mac": "node build.mjs --prod && electron-builder --mac --publish never",
+    "dist:linux": "node build.mjs --prod && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "@anvil/core": "workspace:*",
@@ -63,12 +65,61 @@
         "provider": "github",
         "owner": "muhshahabipour",
         "repo": "anvil",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
-    ]
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.png",
+      "artifactName": "Anvil-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "executableName": "anvil",
+      "artifactName": "Anvil-${version}-linux-${arch}.${ext}",
+      "synopsis": "Coding agent for any model provider"
+    }
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/muhshahabipour/anvil.git"
-  }
+  },
+  "author": {
+    "name": "muhshahabipour",
+    "email": "muhshahabipour@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/muhshahabipour/anvil"
 }
