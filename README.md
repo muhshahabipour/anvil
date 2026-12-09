@@ -5,7 +5,7 @@
 <h1 align="center">Anvil</h1>
 
 <p align="center">
-  A coding agent for <b>Windows</b>, <b>macOS</b>, <b>Linux</b> and <b>VS Code</b> that works with <b>your</b> model provider:<br>
+  A coding agent for <b>Windows</b>, <b>macOS</b>, <b>Linux</b>, <b>VS Code</b> and the <b>terminal</b> that works with <b>your</b> model provider:<br>
   any OpenAI-compatible endpoint, the OpenAI Responses API, or Anthropic.
 </p>
 
@@ -45,6 +45,7 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 | macOS 12+ | `Anvil-<version>-mac-arm64.dmg` (Intel: `-mac-x64.dmg`) | Not notarized: the first time, **System Settings → Privacy & Security → Open Anyway** ([details](docs/USER_GUIDE.md#1-install)) |
 | Linux | `Anvil-<version>-linux-x86_64.AppImage` or `-amd64.deb` (ARM: `-arm64`) | AppImage: `chmod +x` and run; deb: `sudo apt install ./Anvil-*.deb` |
 | VS Code | `anvil-vscode-<version>.vsix` | Extensions → `...` → **Install from VSIX** |
+| Terminal | `anvil-cli-<version>.tgz` | Node 22+: `npm install -g <link to the file>`, then run `anvil` ([details](#terminal)) |
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
@@ -62,12 +63,15 @@ The desktop app updates itself from Releases. All of them use the same settings 
 - **Works on your code**: reads, searches, edits with reviewable patches and runs commands, with a plan you can follow.
 - **You stay in control**: Read only, Auto or Full access; every command or edit outside the rules waits for your
   approval. On Windows, commands run in a sandbox that can only write inside the project.
+- **Replies you can act on**: full markdown (tables, lists, highlighted code with a Copy button). File paths like
+  `src/app.ts:42` open the file at that line; web links open in the browser.
 - **Review like a pull request**: a Changes panel with per-file and per-hunk revert, undo per turn, and commits that
   include only the agent's files.
 - **Parallel and isolated**: each thread can work in its own git worktree, then apply back or open a draft PR.
 - **Knows your project**: `AGENTS.md`, skills, MCP servers and web search; `/review`, `/init` and `/compact`.
-- **Desktop and editor**: the same agent in a desktop app for Windows, macOS and Linux, and in a VS Code extension
-  (native diff editor, open file and selection as context, "Ask Anvil to fix" quick fixes). Threads continue across both.
+- **Desktop, editor and terminal**: the same agent in a desktop app for Windows, macOS and Linux, in a VS Code
+  extension (native diff editor, open file and selection as context, "Ask Anvil to fix" quick fixes) and in the
+  terminal (`anvil`). Threads continue across all three.
 
 ## Screenshots
 
@@ -81,7 +85,14 @@ The desktop app updates itself from Releases. All of them use the same settings 
 
 <img src="docs/screenshots/vscode.png" alt="The VS Code extension beside the editor's native side-by-side diff of the agent's change" width="100%">
 
-Screenshots come from the real app against a scripted model: `pnpm --filter @anvil/desktop screenshots`.
+**Terminal**: a finished turn (plan, diff, command, reply with clickable paths and links), and an approval
+
+| | |
+|---|---|
+| <img src="docs/screenshots/cli-done.png" alt="anvil in a terminal: the plan, a coloured diff, a command with its output, and a markdown reply with a table and highlighted code"> | <img src="docs/screenshots/cli-approval.png" alt="anvil in a terminal asking whether to run a command, with y, a, n and q keys"> |
+
+Screenshots come from the real app against a scripted model: `pnpm --filter @anvil/desktop screenshots`. The terminal
+ones are the installed `anvil` package, run in a pseudo-terminal against the same scripted model.
 
 ## Layout
 
@@ -90,7 +101,7 @@ Screenshots come from the real app against a scripted model: `pnpm --filter @anv
 | `packages/protocol` | JSON-RPC 2.0 contract between clients and `anvil-core`: zod schemas for config, items, every method and notification. Both clients and the core import types from here. |
 | `packages/core` | Agent loop, Provider Gateway (`chat`, `responses`, `anthropic` wire APIs), config loader, JSONL thread store. |
 | `packages/fake-provider` | Scripted model server speaking all three wire APIs (streaming, reasoning, tool calls, HTTP errors, delays) for tests. |
-| `apps/cli` | `anvil exec` (headless turn), `anvil providers test/models`, `anvil app-server` (JSON-RPC over stdio). |
+| `apps/cli` | `anvil` (interactive terminal UI, Ink), `anvil exec` (headless turn), `anvil providers test/models`, `anvil app-server` (JSON-RPC over stdio). |
 | `packages/sandbox-win` | Windows sandbox helper (Rust): runs a command with a write-restricted token inside a Job Object. Shipped with the desktop app and the extension. |
 | `packages/ui` | React UI shared by the desktop app and the VS Code webview, built on [BoardUI](https://www.boardui.com) (React Aria + Tailwind v4). Talks to the core only through a `Bridge`. |
 | `apps/desktop` | Electron shell: spawns `app-server`, pipes JSON-RPC, stores API keys with the OS keychain (`safeStorage`), installers for Windows, macOS and Linux. |
@@ -233,6 +244,24 @@ pnpm --filter anvil-vscode package   # anvil-vscode-<version>.vsix; on Windows, 
 The extension reads the same `config.toml` and session history as the desktop app, so a thread started in one can be
 resumed in the other. API keys are not shared: the desktop app keeps them in the OS keychain, the extension in VS Code's
 SecretStorage, so a key entered in one has to be entered once in the other (`env:` keys work in both).
+
+## Terminal
+
+```bash
+npm install -g https://github.com/muhshahabipour/anvil/releases/download/v<version>/anvil-cli-<version>.tgz  # from v0.1.2
+cd my-project && anvil                  # or: anvil "fix the failing test"
+```
+
+The same agent as the desktop app, in the terminal: replies with markdown, tables and highlighted code; file paths
+and links you can Cmd/Ctrl+click (in terminals that support links: iTerm2, VS Code, Windows Terminal, WezTerm, kitty,
+Ghostty, GNOME); coloured diffs, commands with their output, the plan, and approvals you answer with `y`/`a`/`n`.
+
+- `@path` attaches a file (Tab completes it). Typing while it works adds to the running request. Esc stops it.
+- `/help`, `/new`, `/resume [id]`, `/model <id>`, `/mode read-only|auto|full`, `/diff`, `/undo`, `/review [branch]`,
+  `/init`, `/compact`, `/status`, `/quit`. Ctrl+C twice exits; `anvil --resume <id>` continues a conversation.
+- It reads the same `config.toml` and history as the desktop app and VS Code. Keys saved in the desktop app are
+  encrypted for that app only, so give the CLI its key as `api_key_ref = "env:NAME"`.
+- From this repo: `node apps/cli/src/cli.ts`. `node apps/cli/build.mjs` makes the `.tgz` (one file, no dependencies).
 
 ## Releasing
 
