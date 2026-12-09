@@ -96,7 +96,10 @@ api_key_ref = "env:BRAVE_KEY"
 
 ## 6. Known limits
 
-- No OS-level sandbox yet: in Auto mode commands are gated by approval, not isolated. Full access runs everything unchecked.
+- Windows: in Read only and Auto, commands run in a sandbox that can write only to the project folder (nothing in Read only).
+  It does not limit reading files or the network. The first command in a project adds a permission entry for the
+  sandbox to that folder (shown as an unknown account `S-1-9-…` in Properties → Security). Full access runs everything unchecked.
+- macOS and Linux have no OS sandbox yet: in Auto mode commands are gated by approval, not isolated.
 - Undo covers edits made with the agent's patch tool, not changes made by shell commands (formatters, installers).
 - MCP servers that need an OAuth sign-in are not supported yet; token-based ones are (`bearer_token_ref`).
 - Models must support function calling.
