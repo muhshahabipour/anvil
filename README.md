@@ -49,15 +49,15 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.2](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.2)**
+**New in [v0.1.3](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.3)**
 
-- **Terminal**: `anvil` is now an interactive app in the terminal, with approvals, diffs, `@file` and slash commands.
-  Install it with npm ([details](#terminal)).
-- **Replies**: full markdown with tables, numbered lists and highlighted code. File paths like `src/app.ts:42` and web
-  links are clickable; code blocks and replies have a Copy button.
+- **Copy**: the Copy button under a reply is always visible (it used to appear only on hover). In the terminal,
+  `/copy` copies the last reply as markdown and `/copy code` its last code block.
 
-In [v0.1.1](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.1): the Windows sandbox, and macOS no longer
-says the app is damaged (on 0.1.0, run `xattr -cr /Applications/Anvil.app` once).
+In [v0.1.2](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.2): the interactive terminal app (`anvil`) and
+full markdown replies with clickable file paths and links. In
+[v0.1.1](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.1): the Windows sandbox, and macOS no longer says
+the app is damaged (on 0.1.0, run `xattr -cr /Applications/Anvil.app` once).
 
 ## What it does
 
@@ -251,7 +251,7 @@ SecretStorage, so a key entered in one has to be entered once in the other (`env
 ## Terminal
 
 ```bash
-npm install -g https://github.com/muhshahabipour/anvil/releases/download/v0.1.2/anvil-cli-0.1.2.tgz
+npm install -g https://github.com/muhshahabipour/anvil/releases/download/v0.1.3/anvil-cli-0.1.3.tgz
 cd my-project && anvil                  # or: anvil "fix the failing test"
 ```
 
