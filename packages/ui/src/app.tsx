@@ -557,9 +557,9 @@ function Composer({ busy, onSend, onStop, mode, setMode, ctx, editor, prefill, m
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
       <ComposerLoader active={busy} radius={24}>
-        <div className="flex flex-col gap-1 rounded-3xl border border-border-button-default px-2 pb-2 pt-1 shadow-xs transition-colors focus-within:border-border-button-active">
+        <div className="flex flex-col rounded-3xl border border-border-button-default shadow-xs transition-colors focus-within:border-border-button-active">
           {editor && (
-            <div className="flex px-1 pt-1">
+            <div className="flex px-3 pt-2">
               {withEditor ? (
                 <Chip color="soft" variant="subtle" className="h-6 gap-1 pe-0.5 font-mono" title={editor.path} data-context>
                   <RiFileTextLine className="size-3.5" aria-hidden />
@@ -571,23 +571,27 @@ function Composer({ busy, onSend, onStop, mode, setMode, ctx, editor, prefill, m
               )}
             </div>
           )}
-          <TextareaBase ref={box} aria-label="Message" dir="auto" value={text} rows={2} autoResize maxRows={10}
-            fieldClassName="bg-transparent shadow-none ring-0"
-            placeholder={busy ? "Working… (Esc to stop)" : "Ask for a change. @path attaches a file. /review, /init, /compact"}
-            onChange={(e) => (setText(e.target.value), remember("draft", e.target.value))}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), void submit());
-              if (e.key === "Escape" && busy) onStop();
-            }} />
-          <div className="flex items-center gap-2 px-1">
-            <Chip color="soft" variant="subtle" className="h-6 min-w-0 gap-1" title="Model">
-              <RiSparkling2Line className="size-3.5 shrink-0" aria-hidden /><span className="truncate">{model}</span>
-            </Chip>
-            <span className="flex-1" />
-            {ctx !== undefined && <Chip color={ctx > 85 ? "orange" : "soft"} variant="subtle" title="How full the model's context is">{ctx}%</Chip>}
-            {busy ? <Button variant="secondary" size="small" iconOnly leadingIcon={RiStopFill} aria-label="Stop" className="rounded-full" onClick={onStop} />
-              : <Button variant="primary" size="small" iconOnly leadingIcon={RiArrowUpLine} aria-label="Send" className="rounded-full"
-                onClick={() => void submit()} disabled={!text.trim()} />}
+          {/* One slim row: the text grows the bar taller; the model and send button stay at its bottom right. */}
+          <div className="@container flex items-end gap-2 px-2 py-1.5">
+            <div className="min-w-0 flex-1">
+              <TextareaBase ref={box} aria-label="Message" dir="auto" value={text} rows={1} autoResize maxRows={10}
+                fieldClassName="bg-transparent shadow-none ring-0 p-0 ps-2 py-1.5"
+                placeholder={busy ? "Working… (Esc to stop)" : "Ask for a change…"}
+                onChange={(e) => (setText(e.target.value), remember("draft", e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), void submit());
+                  if (e.key === "Escape" && busy) onStop();
+                }} />
+            </div>
+            <div className="flex h-8 shrink-0 items-center gap-2">
+              {ctx !== undefined && <Chip color={ctx > 85 ? "orange" : "soft"} variant="subtle" title="How full the model's context is">{ctx}%</Chip>}
+              <Chip color="soft" variant="subtle" className="h-6 min-w-0 max-w-40 gap-1" title={`Model: ${model}`}>
+                <RiSparkling2Line className="size-3.5 shrink-0" aria-hidden /><span className="hidden truncate @sm:inline">{model}</span>
+              </Chip>
+              {busy ? <Button variant="secondary" size="small" iconOnly leadingIcon={RiStopFill} aria-label="Stop" className="rounded-full" onClick={onStop} />
+                : <Button variant="primary" size="small" iconOnly leadingIcon={RiArrowUpLine} aria-label="Send" className="rounded-full"
+                  onClick={() => void submit()} disabled={!text.trim()} />}
+            </div>
           </div>
         </div>
       </ComposerLoader>

@@ -246,6 +246,22 @@ test("replies: markdown, file links that open in an editor, web links, copy", { 
 
   await page.getByRole("button", { name: "Open folder…" }).click();
   const box = page.getByRole("textbox", { name: "Message", exact: true });
+
+  // The composer is one slim row that grows taller with the text; the model and Send stay at its right.
+  const bar = box.locator("xpath=ancestor::div[contains(@class,'rounded-3xl')][1]");
+  const slim = (await bar.boundingBox())!;
+  assert.ok(slim.height < 60, `slim when empty (${slim.height}px)`);
+  const model = (await page.getByTitle("Model").boundingBox())!;
+  assert.ok(model.x > (await box.boundingBox())!.x + 100, "the model is on the right");
+  await box.fill(Array.from({ length: 6 }, (_, i) => `line ${i + 1} of a longer request`).join("\n"));
+  const grown = (await bar.boundingBox())!;
+  assert.ok(grown.height > slim.height + 60, `grows with the text (${slim.height} -> ${grown.height}px)`);
+  const send = (await page.getByRole("button", { name: "Send" }).boundingBox())!;
+  assert.ok(send.y + send.height <= grown.y + grown.height && send.x + send.width <= grown.x + grown.width, "Send stays inside the bar");
+  await page.screenshot({ path: join(SHOTS, "12-composer-long.png") });
+  await box.fill("");
+  assert.equal(Math.round((await bar.boundingBox())!.height), Math.round(slim.height), "shrinks back");
+
   await box.fill("Where is the retry policy?");
   await box.press("Enter");
   // The reply streams in; its copy button appears once it is complete.
