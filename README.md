@@ -42,7 +42,7 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 | Platform | File | Notes |
 |---|---|---|
 | Windows 10/11 | `Anvil-Setup-<version>-x64.exe` (ARM PCs: `-arm64.exe`) | Unsigned for now: SmartScreen → **More info** → **Run anyway** |
-| macOS 12+ | `Anvil-<version>-mac-arm64.dmg` (Intel: `-mac-x64.dmg`) | Unsigned: right-click the app → **Open** the first time |
+| macOS 12+ | `Anvil-<version>-mac-arm64.dmg` (Intel: `-mac-x64.dmg`) | Not notarized: the first time, **System Settings → Privacy & Security → Open Anyway** ([details](docs/USER_GUIDE.md#1-install)) |
 | Linux | `Anvil-<version>-linux-x86_64.AppImage` or `-amd64.deb` (ARM: `-arm64`) | AppImage: `chmod +x` and run; deb: `sudo apt install ./Anvil-*.deb` |
 | VS Code | `anvil-vscode-<version>.vsix` | Extensions → `...` → **Install from VSIX** |
 

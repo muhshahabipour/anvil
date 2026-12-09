@@ -8,7 +8,12 @@ endpoint (Ollama, vLLM, LM Studio, OpenRouter, a company gateway), the OpenAI Re
 - **Windows**: run `Anvil-Setup-<version>-x64.exe` (`-arm64` on ARM PCs). It is not signed yet, so SmartScreen asks:
   **More info** → **Run anyway**.
 - **macOS**: open `Anvil-<version>-mac-arm64.dmg` (`-mac-x64` on Intel Macs) and drag Anvil to Applications. It is
-  not signed yet: the first time, right-click Anvil → **Open** → **Open**.
+  not notarized by Apple yet, so the first launch is blocked: open **System Settings → Privacy & Security**, scroll
+  down to the message about Anvil and click **Open Anyway** (on macOS 14 and earlier, right-click Anvil → **Open** also works).
+  Version 0.1.0 shows "Anvil is damaged" instead, because its signature was broken; run this once, then open it normally:
+  ```bash
+  xattr -cr /Applications/Anvil.app
+  ```
 - **Linux**: `Anvil-<version>-linux-x86_64.AppImage` (`chmod +x`, then run it) or `sudo apt install ./Anvil-<version>-linux-amd64.deb`.
   ARM machines use the `-arm64` files.
 - The desktop app updates itself from GitHub Releases.
