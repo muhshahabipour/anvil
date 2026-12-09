@@ -24,7 +24,7 @@ writeFileSync("dist/pkg/package.json", JSON.stringify({
   name: "anvil-coding-agent", version: VERSION, description: "Anvil: a coding agent for any model provider, in your terminal",
   keywords: ["coding-agent", "ai", "cli", "llm"], homepage: "https://github.com/muhshahabipour/anvil",
   type: "module", bin: { anvil: "anvil.mjs" }, files: ["anvil.mjs", "README.md", "LICENSE"], engines: { node: ">=22" }, license: "MIT",
-  repository: "github:muhshahabipour/anvil",
+  repository: { type: "git", url: "git+https://github.com/muhshahabipour/anvil.git" },
 }, null, 2) + "\n");
 execFileSync("npm", ["pack", "--silent", "--pack-destination", ".."], { cwd: "dist/pkg", stdio: "inherit", shell: process.platform === "win32" });
 console.log(`built dist/anvil-coding-agent-${VERSION}.tgz`);

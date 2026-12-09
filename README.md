@@ -293,6 +293,7 @@ release, builds every platform into it in parallel, and publishes it only when a
 | `.vsix` on the GitHub Release, with the sandbox helper | nothing (packaged on Windows to build the helper) |
 | VS Code Marketplace | `VSCE_PAT` (publisher id: `anvil-coding-agent`) |
 | Open VSX | `OVSX_PAT` |
+| npm (`anvil-coding-agent`) | no secret: a Trusted Publisher on npmjs.com (this repo, `release.yml`) |
 
 Installed desktop builds check for updates at start and install them on quit (`ANVIL_NO_UPDATE=1` turns that off).
 Logs for support: `<data>/logs/core.log`.

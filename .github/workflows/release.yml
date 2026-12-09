@@ -1,7 +1,7 @@
 # Release: push a tag like v0.2.0.
 #   test -> draft release -> Windows, macOS, Linux and VS Code builds upload to it -> publish
 # The release is only published when every build succeeded, so it is never half-filled.
-#   CLI      anvil-coding-agent-<version>.tgz (npm install -g <its URL>)
+#   CLI      anvil-coding-agent-<version>.tgz on the release and on npm (Trusted Publisher: this repo + release.yml)
 #   Windows  NSIS installers x64 + arm64; signed when CSC_LINK (base64 .pfx) + CSC_KEY_PASSWORD are set
 #   macOS    .dmg + .zip (auto-update) for arm64 + x64; unsigned (Gatekeeper asks on first open)
 #   Linux    AppImage + .deb for x64 + arm64
@@ -77,10 +77,12 @@ jobs:
     runs-on: windows-latest # builds the sandbox helper the extension ships for Windows
     defaults:
       run: { shell: bash }
+    permissions:
+      contents: write # upload to the draft release
+      id-token: write # npm Trusted Publishing: no npm token anywhere
     env:
       VSCE_PAT: ${{ secrets.VSCE_PAT }}
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -104,10 +106,8 @@ jobs:
           node apps/cli/build.mjs
           gh release upload "$GITHUB_REF_NAME" apps/cli/dist/anvil-coding-agent-*.tgz --clobber
       - name: Publish the CLI to npm
-        if: ${{ env.NPM_TOKEN != '' }}
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$RUNNER_TEMP/npmrc"
-          npm publish apps/cli/dist/anvil-coding-agent-*.tgz --access public --userconfig "$RUNNER_TEMP/npmrc"
+        if: github.repository == 'muhshahabipour/anvil' # the Trusted Publisher set on npmjs.com; forks skip
+        run: npm publish apps/cli/dist/anvil-coding-agent-*.tgz --access public
       - name: Publish to the VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
         working-directory: apps/vscode
