@@ -6,6 +6,25 @@ import {
   type ServerParams,
 } from "@anvil/protocol";
 
+/** Where an app update stands (the desktop app; other hosts update through their own store). */
+export type UpdateState =
+  | { state: "idle" | "checking" | "uptodate" | "unavailable" }
+  | { state: "available"; version: string }
+  | { state: "downloading"; version: string; percent: number }
+  | { state: "ready"; version: string }
+  | { state: "error"; message: string; version?: string };
+
+export interface UpdateApi {
+  get(): Promise<UpdateState>;
+  on(cb: (u: UpdateState) => void): void;
+  check(): Promise<void>;
+  download(): Promise<void>;
+  /** Quit and install the downloaded update. */
+  install(): Promise<void>;
+  /** Open the release page, for when the in-app update cannot finish. */
+  openRelease(): Promise<void>;
+}
+
 export interface Bridge {
   send(line: string): void;
   onLine(cb: (line: string) => void): void;
@@ -15,6 +34,8 @@ export interface Bridge {
   setSecret(name: string, value: string): Promise<void>;
   /** Open a file a reply points at (absolute path), at `line` where the host can. False: it does not exist. */
   openFile?(path: string, line?: number): Promise<boolean>;
+  /** In-app updates (desktop app only). */
+  update?: UpdateApi;
   // Optional host features (the VS Code extension provides them; the desktop app does not).
   /** Show a change in the host's own diff editor. `applied`: the change is already on disk. */
   openDiff?(change: FileChange, cwd: string, applied: boolean): void;

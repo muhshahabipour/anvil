@@ -186,22 +186,76 @@ app.whenReady().then(() => {
   if (!existsSync(SERVER)) throw new Error(`missing ${SERVER}; run the build first`);
   startCore();
   createWindow();
-  checkForUpdates();
+  setupUpdates();
 });
 
 /**
- * Installed builds check GitHub Releases for a newer version, download it in the background and install on quit.
- * Dev runs and portable profiles (ANVIL_HOME) skip it; ANVIL_NO_UPDATE=1 turns it off.
+ * Updates: installed builds look at GitHub Releases, tell the window when a newer version exists, and download it only
+ * when the user presses Update; it then installs on restart (or on quit). Dev runs and portable profiles (ANVIL_HOME)
+ * skip it; ANVIL_NO_UPDATE=1 turns it off. ANVIL_FAKE_UPDATE=<version> pretends that version is out (for the e2e test).
  */
-function checkForUpdates() {
-  if (!app.isPackaged || process.env.ANVIL_HOME || process.env.ANVIL_NO_UPDATE) return;
+type UpdateInfo = { state: string; [k: string]: unknown };
+let update: UpdateInfo = { state: "idle" };
+const FAKE_UPDATE = process.env.ANVIL_FAKE_UPDATE;
+const RELEASES = "https://github.com/muhshahabipour/anvil/releases/latest";
+const canUpdate = () => !!FAKE_UPDATE || (app.isPackaged && !process.env.ANVIL_HOME && !process.env.ANVIL_NO_UPDATE);
+const setUpdate = (u: UpdateInfo) => {
+  update = u;
+  win?.webContents.send("update", u);
+};
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function setupUpdates() {
+  autoUpdater.autoDownload = false;
   autoUpdater.logger = { info: (m: unknown) => log(`[update] ${m}`), warn: (m: unknown) => log(`[update] ${m}`),
     error: (m: unknown) => log(`[update] ${m}`), debug: () => {} };
-  autoUpdater.on("update-downloaded", (u) => {
-    if (Notification.isSupported()) new Notification({ title: "Anvil update ready", body: `Version ${u.version} installs when you quit.` }).show();
-  });
-  autoUpdater.checkForUpdatesAndNotify().catch((e: Error) => log(`[update] check failed: ${e.message}`));
+  autoUpdater.on("checking-for-update", () => setUpdate({ state: "checking" }));
+  autoUpdater.on("update-available", (i) => setUpdate({ state: "available", version: i.version }));
+  autoUpdater.on("update-not-available", () => setUpdate({ state: "uptodate" }));
+  autoUpdater.on("download-progress", (p) => setUpdate({ state: "downloading", version: String(update.version ?? ""), percent: Math.round(p.percent) }));
+  autoUpdater.on("update-downloaded", (i) => setUpdate({ state: "ready", version: i.version }));
+  autoUpdater.on("error", (e) => setUpdate({ state: "error", message: e.message, version: update.version }));
+  if (!canUpdate()) return;
+  void checkUpdate();
+  setInterval(() => { if (update.state === "idle" || update.state === "uptodate") void checkUpdate(); }, 6 * 3600_000).unref();
 }
+
+async function checkUpdate() {
+  if (!canUpdate()) return setUpdate({ state: "unavailable" });
+  if (FAKE_UPDATE) {
+    setUpdate({ state: "checking" });
+    await wait(150);
+    return setUpdate(FAKE_UPDATE === "none" ? { state: "uptodate" } : { state: "available", version: FAKE_UPDATE });
+  }
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (e) {
+    setUpdate({ state: "error", message: (e as Error).message });
+  }
+}
+
+async function downloadUpdate() {
+  const version = String(update.version ?? "");
+  if (FAKE_UPDATE) {
+    for (const percent of [10, 60, 100]) { setUpdate({ state: "downloading", version, percent }); await wait(150); }
+    return setUpdate({ state: "ready", version });
+  }
+  setUpdate({ state: "downloading", version, percent: 0 });
+  try {
+    await autoUpdater.downloadUpdate();
+  } catch (e) {
+    setUpdate({ state: "error", message: (e as Error).message, version });
+  }
+}
+
+ipcMain.handle("update-get", () => update);
+ipcMain.handle("update-check", () => checkUpdate());
+ipcMain.handle("update-download", () => downloadUpdate());
+ipcMain.handle("update-install", () => {
+  if (FAKE_UPDATE) return void ((globalThis as { installed?: boolean }).installed = true);
+  setImmediate(() => autoUpdater.quitAndInstall());
+});
+ipcMain.handle("update-release", () => shell.openExternal(RELEASES));
 app.on("window-all-closed", () => app.quit());
 app.on("before-quit", () => {
   stopping = true;

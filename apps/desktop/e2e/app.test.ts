@@ -298,3 +298,26 @@ test("replies: markdown, file links that open in an editor, web links, copy", { 
   // Windows hands clipboard text back with \r\n line ends.
   assert.equal((await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, "\n"), reply);
 });
+
+test("in-app update: shows a new version, downloads it, offers a restart", { timeout: 60_000 }, async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP],
+    env: { ...process.env, ANVIL_HOME: home, ANVIL_FAKE_UPDATE: "9.9.9" } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+  const dialog = page.getByRole("heading", { name: "Model provider", exact: true });
+  await dialog.waitFor();
+  await page.keyboard.press("Escape"); // first run opens Settings; close it to reach the sidebar
+  await dialog.waitFor({ state: "hidden" });
+  const card = page.getByRole("status", { name: "Update" });
+  await card.getByText("Version 9.9.9 is available.").waitFor();
+  await page.screenshot({ path: join(SHOTS, "13-update.png") });
+  await card.getByRole("button", { name: "Update" }).click();
+  await card.getByRole("button", { name: "Restart to update" }).waitFor();
+  await card.getByRole("button", { name: "Restart to update" }).click();
+  assert.equal(await app.evaluate(() => (globalThis as { installed?: boolean }).installed), true);
+});

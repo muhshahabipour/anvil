@@ -13,6 +13,7 @@ import { Input } from "@/components/base/input/input";
 import { Notification } from "@/components/base/notification/notification";
 import { Select, SelectItem } from "@/components/base/select/select";
 import type { Bridge, Rpc } from "./rpc.ts";
+import { UpdateCard, useUpdate } from "./update.tsx";
 
 type Cfg = NonNullable<Result<"config/read">["config"]>;
 type Test = Result<"provider/test">;
@@ -232,7 +233,8 @@ function Appearance() {
   );
 }
 
-function About({ info }: { info?: { version: string; configPath: string } }) {
+function About({ info, bridge }: { info?: { version: string; configPath: string }; bridge: Bridge }) {
+  const upd = useUpdate(bridge);
   const row = (label: string, value: ReactNode) => (
     <div className="flex flex-col gap-0.5 py-3 sm:flex-row sm:gap-4">
       <span className="w-40 shrink-0 text-body-medium text-text-secondary">{label}</span>
@@ -251,6 +253,7 @@ function About({ info }: { info?: { version: string; configPath: string } }) {
       <div className="flex flex-col divide-y divide-separator-border">
         {row("Engine version", info?.version ?? "…")}
         {row("Settings file", <bdi dir="ltr" className="font-mono text-body-2-regular wrap-anywhere">{info?.configPath ?? "…"}</bdi>)}
+        {bridge.update && row("Updates", <UpdateCard bridge={bridge} u={upd} />)}
         {row("Keyboard", "Enter sends · Shift+Enter new line · Esc stops the agent")}
         {row("Commands", <span className="font-mono text-body-2-regular">/review /init /compact</span>)}
       </div>
@@ -274,7 +277,7 @@ export function SettingsDialog({ isOpen, onClose, page, onPageChange, rpc, bridg
         ] },
         { label: "App", sections: [
           { id: "appearance", label: "Appearance", icon: RiPaletteLine, body: <Appearance /> },
-          { id: "about", label: "About", icon: RiInformationLine, body: <About info={info} /> },
+          { id: "about", label: "About", icon: RiInformationLine, body: <About info={info} bridge={bridge} /> },
         ] },
       ]} />
   );

@@ -22,6 +22,7 @@ import { cx } from "@/utils/cx";
 import { Diff, ItemView, shownCommand } from "./items.tsx";
 import { HostContext, Rpc, type ApprovalRequest, type Bridge, type EditorContext } from "./rpc.ts";
 import { Logo } from "./logo.tsx";
+import { UpdateCard, useUpdate } from "./update.tsx";
 import { SettingsDialog, type SettingsPageId } from "./settings.tsx";
 
 const MODES = {
@@ -218,7 +219,7 @@ export function App({ bridge }: { bridge: Bridge }) {
           <IconButton icon={RiSettings3Line} size="small" aria-label="Settings" onClick={toggleSettings} />
         </div>
 
-        <Sidebar threads={threads} openId={open?.thread.id} running={running} asking={asking} settingsOpen={settings.open} hasConfig={hasConfig}
+        <Sidebar bridge={bridge} threads={threads} openId={open?.thread.id} running={running} asking={asking} settingsOpen={settings.open} hasConfig={hasConfig}
           onNew={() => void newThread()} onOpen={(id) => void openThread(id)} onSettings={toggleSettings} />
 
         <main className="flex min-h-0 min-w-0 flex-1 gap-2 md:py-2 md:pe-2">
@@ -310,11 +311,12 @@ export function App({ bridge }: { bridge: Bridge }) {
 }
 
 /** Threads grouped by project folder, newest first, like an editor's explorer. */
-function Sidebar({ threads, openId, running, asking, settingsOpen, hasConfig, onNew, onOpen, onSettings }: {
-  threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
+function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasConfig, onNew, onOpen, onSettings }: {
+  bridge: Bridge; threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
   onNew: () => void; onOpen: (id: string) => void; onSettings: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const upd = useUpdate(bridge);
   const groups = new Map<string, ThreadSummary[]>();
   for (const t of threads) {
     const key = t.worktree?.repoRoot ?? t.cwd;
@@ -363,6 +365,7 @@ function Sidebar({ threads, openId, running, asking, settingsOpen, hasConfig, on
         })}
         {!threads.length && <p className="px-3 text-body-2-regular text-text-tertiary">No threads yet.</p>}
       </nav>
+      <UpdateCard bridge={bridge} u={upd} quiet />
     </aside>
   );
 }
