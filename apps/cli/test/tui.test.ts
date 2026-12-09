@@ -8,7 +8,8 @@ import { createElement } from "react";
 import { render } from "ink-testing-library";
 import { startFakeProvider } from "@anvil/fake-provider";
 import { Client } from "../src/client.ts";
-import { markdown, renderItem, visible } from "../src/render.ts";
+import { copyText } from "../src/clipboard.ts";
+import { codeBlocks, markdown, renderItem, visible } from "../src/render.ts";
 import { App, complete, toInput } from "../src/tui.ts";
 
 const plain = { color: false, links: false };
@@ -45,6 +46,21 @@ test("composer: @path attaches files; Tab completes paths and commands", () => {
   assert.equal(complete("/di", dir).text, "/diff ");
 });
 
+test("copy: code blocks come out as the model wrote them; over ssh the terminal clipboard is used", async () => {
+  assert.deepEqual(codeBlocks("a\n\n```ts\nlet x = 1;\n```\n\ntext\n\n```\nsecond\n```"), ["let x = 1;", "second"]);
+  const was = process.env.SSH_TTY;
+  process.env.SSH_TTY = "/dev/pts/0"; // no local clipboard tool is tried over ssh
+  try {
+    let sent = "";
+    assert.equal(await copyText("héllo\nworld", (s) => ((sent = s), true)), "terminal");
+    assert.equal(sent, `\x1b]52;c;${Buffer.from("héllo\nworld").toString("base64")}\x07`);
+    assert.equal(await copyText("x", () => false), undefined);
+    assert.equal(await copyText("y".repeat(70_001), () => true), undefined);
+  } finally {
+    if (was === undefined) delete process.env.SSH_TTY; else process.env.SSH_TTY = was;
+  }
+});
+
 async function until(what: string, ok: () => boolean, screen: () => string, ms = 10_000) {
   const end = Date.now() + ms;
   while (!ok()) {
@@ -64,7 +80,9 @@ test("interactive session: a turn with an approval, a reply, slash commands", as
   process.env.FAKE_KEY = "sk-test";
   const client = new Client(join(home, "config.toml"), join(home, "data"));
   const opts = { cd: home } as Parameters<typeof App>[0]["opts"];
-  const ui = render(createElement(App, { client, opts, prompt: "publish it", style: plain }));
+  const copied: string[] = [];
+  const copy = async (text: string) => (copied.push(text), "clipboard" as const);
+  const ui = render(createElement(App, { client, opts, prompt: "publish it", style: plain, copy }));
   t.after(async () => { ui.unmount(); await client.shutdown(); });
   const screen = () => ui.lastFrame() ?? "";
 
@@ -76,6 +94,16 @@ test("interactive session: a turn with an approval, a reply, slash commands", as
   assert.equal(screen().match(/› publish it/g)?.length, 1);
   assert.match(screen(), /✘ declined/);
   assert.match(screen(), /step {5}result\n.*\npublish {2}declined/);
+
+  ui.stdin.write("/copy");
+  ui.stdin.write("\r");
+  await until("/copy", () => copied.length === 1, screen);
+  assert.match(copied[0]!, /^Not published\. The version is in `package\.json:3`\.\n\n\| step \| result \|/); // the markdown, not the rendered table
+  await until("the copy note", () => screen().includes("Copied the reply"), screen);
+  ui.stdin.write("/copy code");
+  ui.stdin.write("\r");
+  await until("no code block", () => screen().includes("The last reply has no code block."), screen);
+  assert.equal(copied.length, 1);
 
   ui.stdin.write("/mode full");
   ui.stdin.write("\r");

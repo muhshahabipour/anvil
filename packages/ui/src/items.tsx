@@ -118,11 +118,11 @@ export function ItemView({ item, live }: { item: Item; live: boolean }) {
       );
     case "agentMessage":
       return (
-        <div className="group/reply flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           <MarkdownText text={item.text} />
           {!live && item.text && (
-            <div className="-ms-1.5 flex opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/reply:opacity-100">
-              <CopyButton text={item.text} label="Copy reply" />
+            <div className="-ms-2 flex">
+              <CopyButton text={item.text} label="Copy reply" caption="Copy" />
             </div>
           )}
         </div>

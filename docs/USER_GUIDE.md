@@ -19,7 +19,7 @@ endpoint (Ollama, vLLM, LM Studio, OpenRouter, a company gateway), the OpenAI Re
 - The desktop app updates itself from GitHub Releases.
 - **VS Code**: install `anvil-vscode-<version>.vsix` (Extensions → `...` → Install from VSIX), or from the Marketplace.
 - **Terminal**: with Node 22 or newer, `npm install -g <link to anvil-cli-<version>.tgz>`, then run `anvil` in your
-  project folder. Type `/help` there for the commands. It needs the API key as an environment variable
+  project folder. Type `/help` there for the commands; `/copy` puts the last reply on the clipboard. It needs the API key as an environment variable
   (`api_key_ref = "env:NAME"` in `config.toml`): keys saved in the desktop app can only be read by the app.
 
 Both use the same settings and history, so a thread started in one can be continued in the other.
@@ -44,6 +44,8 @@ Press **Save**, then **Test connection**. It must say *tool calling yes*: models
 1. **New thread** → pick the project folder. Tick *Work in a separate git worktree* to give the thread its own branch.
 2. Describe the change. `@path/to/file` attaches a file; in VS Code the open file (and selection) is attached automatically.
 3. Watch the plan, commands and file diffs appear. **Stop** (or Esc) interrupts at any time.
+4. Under each finished reply is a **Copy** button (the reply as markdown); every code block has its own. File paths like
+   `src/app.ts:42` in a reply open that file, and web links open in the browser.
 
 ### Permissions (under the composer)
 

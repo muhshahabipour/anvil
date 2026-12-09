@@ -8,7 +8,8 @@ import { readdirSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { Client, type Approval, type Note } from "./client.ts";
 import { VERSION, type CliOptions } from "./commands.ts";
-import { detectStyle, diff, painter, renderItem, shownCommand, type Style } from "./render.ts";
+import { copyText } from "./clipboard.ts";
+import { codeBlocks, detectStyle, diff, painter, renderItem, shownCommand, type Style } from "./render.ts";
 
 export const MODES = {
   "read-only": { sandboxMode: "read-only", approvalPolicy: "on-request", hint: "reads freely, asks before edits and commands" },
@@ -23,6 +24,7 @@ export const SLASH = {
   "/resume": "list recent conversations; /resume <id> opens one",
   "/model": "show the model; /model <id> switches",
   "/mode": "read-only | auto | full",
+  "/copy": "copy the last reply; /copy code copies its last code block",
   "/diff": "everything this conversation changed",
   "/undo": "put back the files the last turn changed",
   "/review": "review uncommitted changes (/review <branch>)",
@@ -80,9 +82,9 @@ function approvalText(a: Approval, p: ReturnType<typeof painter>): string {
     + a.params.changes.map((c) => `  ${p.bold(c.path)}\n` + diff(c.unifiedDiff, p, 30).split("\n").map((l) => "  " + l).join("\n")).join("\n");
 }
 
-export type AppProps = { client: Client; opts: CliOptions; prompt: string; style?: Style; onThread?: (id: string) => void };
+export type AppProps = { client: Client; opts: CliOptions; prompt: string; style?: Style; onThread?: (id: string) => void; copy?: typeof copyText };
 
-export function App({ client, opts, prompt, style = detectStyle(), onThread }: AppProps): ReactNode {
+export function App({ client, opts, prompt, style = detectStyle(), onThread, copy = copyText }: AppProps): ReactNode {
   const { exit } = useApp();
   const { stdout } = useStdout();
   const width = Math.max(40, (stdout.columns || 80) - 2);
@@ -114,6 +116,7 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
   const historyAt = useRef(-1);
   const threadRef = useRef<ThreadSummary>(undefined);
   const quitArmed = useRef(false);
+  const lastReply = useRef("");
   threadRef.current = thread;
 
   const cwd = thread?.cwd ?? resolve(opts.cd ?? process.cwd());
@@ -139,6 +142,7 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
         }
         case "item/completed": {
           const item = n.params.item;
+          if (item.type === "agentMessage" && item.text) lastReply.current = item.text;
           setLive((l) => l.filter((i) => i.id !== item.id));
           const text = renderItem(item, md);
           if (text) print(text);
@@ -173,7 +177,9 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
     threadRef.current = t;
     onThread?.(t.id);
     setUsage(undefined);
+    lastReply.current = "";
     for (const i of items) {
+      if (i.type === "agentMessage" && i.text) lastReply.current = i.text;
       const text = renderItem(i, md);
       if (text) print(text);
     }
@@ -243,6 +249,16 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread }: A
         print([`  model    ${model ?? t?.model ?? "from config.toml"}`, `  mode     ${mode}`, `  folder   ${cwd}`,
           `  thread   ${t?.id ?? "(none yet)"}`, `  context  ${ctx(usage) ?? "—"}`].join("\n"));
         return true;
+      case "/copy": {
+        const code = arg === "code";
+        if (arg && !code) return print(p.yellow("Usage: /copy  or  /copy code")), true;
+        const text = code ? codeBlocks(lastReply.current).at(-1) : lastReply.current;
+        if (!text) return note(code && lastReply.current ? "The last reply has no code block." : "Nothing to copy yet."), true;
+        const how = await copy(text);
+        note(how ? `Copied ${code ? "the code block" : "the reply"} (${text.split("\n").length} ${text.includes("\n") ? "lines" : "line"}${how === "terminal" ? ", through the terminal" : ""})`
+          : "Could not reach the clipboard here. Select the text with the mouse instead.");
+        return true;
+      }
       case "/diff": {
         if (!t) return note("Nothing changed yet."), true;
         const { changes } = await client.request("diff/get", { threadId: t.id });

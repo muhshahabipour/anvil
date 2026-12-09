@@ -46,12 +46,13 @@ const INLINE_CODE = "rounded-md bg-background-secondary-default px-1 py-px font-
 const LINK = "cursor-pointer text-(--reply-link) underline-offset-3 hover:underline active:text-(--reply-link-active) "
   + "outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-border-focus-ring";
 
-export function CopyButton({ text, label = "Copy", className }: { text: string; label?: string; className?: string }) {
+export function CopyButton({ text, label = "Copy", className, caption }: { text: string; label?: string; className?: string; caption?: string }) {
   const [done, setDone] = useState(false);
   const Icon = done ? RiCheckLine : RiFileCopyLine;
   return (
     <button type="button" aria-label={done ? "Copied" : label} title={done ? "Copied" : label}
-      className={cx("inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground-icon-tertiary",
+      className={cx("inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-foreground-icon-tertiary",
+        caption ? "px-2 text-caption-1-medium" : "size-7",
         "transition-colors duration-150 hover:bg-background-secondary-hover hover:text-foreground-icon-primary",
         "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring", className)}
       onClick={() => void navigator.clipboard.writeText(text).then(() => {
@@ -59,6 +60,7 @@ export function CopyButton({ text, label = "Copy", className }: { text: string; 
         setTimeout(() => setDone(false), 1500);
       })}>
       <Icon className="size-4" aria-hidden />
+      {caption && <span>{done ? "Copied" : caption}</span>}
     </button>
   );
 }
