@@ -48,12 +48,20 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
+**New in [v0.1.1](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.1)**
+
+- **Windows sandbox**: in Read only and Auto, shell commands run in a sandbox that can write only inside the project,
+  so they no longer need approval one by one ([how it works](#try-it-against-your-provider)).
+- **macOS**: the app is properly signed, so macOS no longer says it is damaged. On 0.1.0 it did: install 0.1.1 over it,
+  or run `xattr -cr /Applications/Anvil.app` once.
+
 ## What it does
 
 - **Bring your own model**: Ollama, vLLM, LM Studio, OpenRouter, a company gateway, OpenAI or Anthropic. Test the
   connection and list models from Settings; keys stay encrypted on your machine.
 - **Works on your code**: reads, searches, edits with reviewable patches and runs commands, with a plan you can follow.
-- **You stay in control**: Read only, Auto or Full access; every command or edit outside the rules waits for your approval.
+- **You stay in control**: Read only, Auto or Full access; every command or edit outside the rules waits for your
+  approval. On Windows, commands run in a sandbox that can only write inside the project.
 - **Review like a pull request**: a Changes panel with per-file and per-hunk revert, undo per turn, and commits that
   include only the agent's files.
 - **Parallel and isolated**: each thread can work in its own git worktree, then apply back or open a draft PR.
@@ -83,6 +91,7 @@ Screenshots come from the real app against a scripted model: `pnpm --filter @anv
 | `packages/core` | Agent loop, Provider Gateway (`chat`, `responses`, `anthropic` wire APIs), config loader, JSONL thread store. |
 | `packages/fake-provider` | Scripted model server speaking all three wire APIs (streaming, reasoning, tool calls, HTTP errors, delays) for tests. |
 | `apps/cli` | `anvil exec` (headless turn), `anvil providers test/models`, `anvil app-server` (JSON-RPC over stdio). |
+| `packages/sandbox-win` | Windows sandbox helper (Rust): runs a command with a write-restricted token inside a Job Object. Shipped with the desktop app and the extension. |
 | `packages/ui` | React UI shared by the desktop app and the VS Code webview, built on [BoardUI](https://www.boardui.com) (React Aria + Tailwind v4). Talks to the core only through a `Bridge`. |
 | `apps/desktop` | Electron shell: spawns `app-server`, pipes JSON-RPC, stores API keys with the OS keychain (`safeStorage`), installers for Windows, macOS and Linux. |
 | `apps/vscode` | VS Code extension: same core and UI in a webview, plus native diff editor, active file/selection as context, "Ask Anvil to fix" quick fix, keys in SecretStorage. |
@@ -210,14 +219,15 @@ pnpm --filter @anvil/desktop dist:linux  # AppImage + deb, x64 + arm64 (run on L
 API keys typed in Settings are encrypted with the OS keychain (DPAPI on Windows, Keychain on macOS, libsecret on
 Linux) into `secrets.json` and passed to the core process at start (`api_key_ref = "app:<provider>"`); saving a key
 restarts the core. On a Linux desktop without a keyring, use `api_key_ref = "env:VAR"` instead.
-The installers are unsigned until signing certificates are added to CI.
+The Windows installers are unsigned until a certificate is added to CI. The macOS app is ad-hoc signed but not
+notarized, so the first launch needs **Open Anyway**; notarization needs an Apple Developer ID.
 
 ## VS Code extension
 
 ```bash
 pnpm --filter anvil-vscode build     # then F5 with apps/vscode open, or:
 pnpm --filter anvil-vscode e2e       # downloads VS Code once into .vscode-test/ and drives the real webview
-pnpm --filter anvil-vscode package   # anvil-vscode-0.1.0.vsix
+pnpm --filter anvil-vscode package   # anvil-vscode-<version>.vsix; on Windows, build the sandbox helper first to include it
 ```
 
 The extension reads the same `config.toml` and session history as the desktop app, so a thread started in one can be
@@ -231,10 +241,10 @@ release, builds every platform into it in parallel, and publishes it only when a
 
 | Output | Needs (repository secrets) |
 |---|---|
-| Windows installers x64 + arm64 | nothing; add `CSC_LINK` (base64 .pfx) + `CSC_KEY_PASSWORD` to sign |
-| macOS dmg + zip, arm64 + x64 | nothing (unsigned; Apple signing and notarization are not set up) |
+| Windows installers x64 + arm64, with the sandbox helper | nothing; add `CSC_LINK` (base64 .pfx) + `CSC_KEY_PASSWORD` to sign |
+| macOS dmg + zip, arm64 + x64 | nothing (ad-hoc signed; Developer ID signing and notarization are not set up) |
 | Linux AppImage + deb, x64 + arm64 | nothing |
-| `.vsix` on the GitHub Release | nothing |
+| `.vsix` on the GitHub Release, with the sandbox helper | nothing (packaged on Windows to build the helper) |
 | VS Code Marketplace | `VSCE_PAT`, and set `publisher` in `apps/vscode/package.json` to your publisher id |
 | Open VSX | `OVSX_PAT` |
 
