@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- GitHub social preview, 1280×640. Rendered to brand/social-preview.png by brand/render.cjs.
+     Keep text inside the 40px safe border: GitHub crops edges in some views. -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Inter Variable"; src: url("../packages/ui/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations"); font-weight: 100 900; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    font-family: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(900px 520px at 88% 8%, rgba(91, 140, 255, .55), transparent 62%),
+      radial-gradient(700px 420px at 0% 100%, rgba(37, 82, 232, .45), transparent 60%),
+      linear-gradient(160deg, #0a1230 0%, #0d1b4d 55%, #10225e 100%);
+    position: relative;
+  }
+  /* faint dot grid, like a workbench surface */
+  body::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: linear-gradient(90deg, #000 0%, rgba(0,0,0,.4) 55%, transparent 80%);
+  }
+  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
+  .brand { display: flex; align-items: center; gap: 20px; }
+  .brand img { width: 84px; height: 84px; filter: drop-shadow(0 10px 24px rgba(0,0,0,.35)); }
+  .brand h1 { font-size: 76px; font-weight: 700; letter-spacing: -2px; line-height: 1; }
+  .tag { font-size: 34px; font-weight: 600; line-height: 1.18; letter-spacing: -.5px; }
+  .tag em { font-style: normal; color: #9db8ff; }
+  .sub { font-size: 21px; line-height: 1.45; color: rgba(255,255,255,.72); font-weight: 450; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chips span { font-size: 17px; font-weight: 600; padding: 8px 15px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); }
+  .shot {
+    position: absolute; left: 640px; top: 78px; width: 760px; height: 476px;
+    border-radius: 18px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.22);
+    box-shadow: 0 40px 90px rgba(3, 8, 30, .6), 0 0 0 10px rgba(255,255,255,.05);
+    transform: perspective(1600px) rotateY(-8deg) rotateX(2deg);
+    transform-origin: left center;
+    background: #fff;
+  }
+  .shot img { width: 100%; display: block; }
+  .url { position: absolute; left: 72px; bottom: 44px; font-size: 18px; font-weight: 500; color: rgba(255,255,255,.55); letter-spacing: .2px; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="brand">
+      <img src="icon-256.png" alt="">
+      <h1>Anvil</h1>
+    </div>
+    <p class="tag">The coding agent that runs on <em>your</em> model provider</p>
+    <p class="sub">OpenAI-compatible, Responses or Anthropic. Plans, edits, runs commands and asks before it does anything risky.</p>
+    <div class="chips"><span>Windows</span><span>macOS</span><span>Linux</span><span>VS Code</span></div>
+  </div>
+  <div class="shot"><img src="../docs/screenshots/app-light.png" alt=""></div>
+  <p class="url">github.com/muhshahabipour/anvil</p>
+</body>
+</html>

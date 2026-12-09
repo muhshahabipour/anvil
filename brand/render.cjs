@@ -1,4 +1,4 @@
-// Renders brand/logo.svg to the PNG icons the installers need.
+// Renders brand/logo.svg to the PNG icons the installers need. The social preview has its own script (render-social.cjs).
 // Run: pnpm --filter @anvil/desktop exec electron ../../brand/render.cjs
 const { app, BrowserWindow } = require("electron");
 const { readFileSync, writeFileSync } = require("node:fs");

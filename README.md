@@ -185,6 +185,10 @@ the same paths for the UI. After editing the SVG, regenerate the PNGs (installer
 cd apps/desktop && ./node_modules/.bin/electron ../../brand/render.cjs
 ```
 
+The GitHub social preview (`brand/social-preview.png`, 1280×640) is `brand/social.html` with the logo and a real
+screenshot; regenerate it with `./node_modules/.bin/electron ../../brand/render-social.cjs` from `apps/desktop`, then
+upload it under the repository's **Settings → General → Social preview**.
+
 ## Desktop app
 
 ```bash
