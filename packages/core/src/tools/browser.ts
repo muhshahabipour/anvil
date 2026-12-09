@@ -66,7 +66,7 @@ class Chrome {
     let err = "";
     this.proc.stderr?.on("data", (d) => (err = (err + d).slice(-400)));
     this.proc.on("exit", () => { this.proc = undefined; this.ws = undefined; });
-    for (let i = 0; i < 100 && !existsSync(port); i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 300 && !existsSync(port); i++) await new Promise((r) => setTimeout(r, 100));
     if (!existsSync(port)) throw new Error(`the browser did not start${err ? `: ${err.trim()}` : ""}`);
     const [p] = readFileSync(port, "utf8").split("\n");
     const targets = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
