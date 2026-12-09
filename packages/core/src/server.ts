@@ -191,7 +191,7 @@ export class AppServer {
         store: this.store, provider, model: sel.model, info: sel.info, turnId: running.turnId,
         reasoningEffort: o.reasoningEffort ?? sel.reasoningEffort,
         policy: { sandboxMode: o.sandboxMode ?? sel.sandboxMode, approvalPolicy: o.approvalPolicy ?? sel.approvalPolicy },
-        tools: [...defaultTools(sel.info, (await this.config()).webSearch), ...mcpTools], home: this.opts.dataDir, emit: this.emit, approve: this.approve, signal: running.ac.signal,
+        tools: [...defaultTools(sel.info, (await this.config()).webSearch, this.opts.dataDir), ...mcpTools], home: this.opts.dataDir, emit: this.emit, approve: this.approve, signal: running.ac.signal,
       }).finally(() => {
         if (l.running === running) l.running = undefined;
       });

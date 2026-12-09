@@ -191,6 +191,10 @@ provider = "brave"            # brave | tavily | searxng
 api_key_ref = "env:BRAVE_KEY" # searxng: url = "https://search.example.com" instead
 ```
 
+- **browser**: when Chrome or Edge is installed (`ANVIL_BROWSER` points at another one), the agent can open pages, read them,
+  click, fill fields and take screenshots in a real browser window you can watch. Opening a site, clicking and typing each ask
+  first (you can allow a site or an action for the session); reading and screenshots do not. Only http(s) pages open, and page
+  text is handed to the model as untrusted data.
 - **Notifications**: a system notification when a turn ends or needs approval while the app is in the background;
   in VS Code, a message with "Open" when the panel is hidden.
 

@@ -96,7 +96,7 @@ export async function main(interactive?: Interactive): Promise<number> {
   const mcp = new McpManager(cfg.mcpServers, (l) => process.stderr.write(`\x1b[2m${l}\x1b[0m\n`));
   const result = await runTurn(thread, [{ type: "text", text: prompt }], {
     store, provider, model: sel.model, info: sel.info, reasoningEffort: sel.reasoningEffort,
-    tools: [...defaultTools(sel.info, cfg.webSearch), ...(await mcp.tools())],
+    tools: [...defaultTools(sel.info, cfg.webSearch, paths().data), ...(await mcp.tools())],
     home: paths().data,
     policy: {
       sandboxMode: o.sandbox ? SandboxMode.parse(o.sandbox) : sel.sandboxMode,

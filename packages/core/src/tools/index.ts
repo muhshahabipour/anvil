@@ -8,6 +8,7 @@ import { decidePatch } from "../policy.ts";
 import { newId } from "../store.ts";
 import { PATCH_FORMAT, commit, parsePatch, planPatch } from "./patch.ts";
 import { shellTool } from "./shell.ts";
+import { browserTool } from "./browser.ts";
 import { webSearchTool } from "./web-search.ts";
 
 export { shellTool, runProcess, sandboxed, shellArgv, truncateMiddle } from "./shell.ts";
@@ -127,7 +128,8 @@ export const viewImageTool = defineTool({
 });
 
 /** The default tool set; view_image only when the model accepts images, web_search only when configured. */
-export function defaultTools(info?: z.infer<typeof ModelInfo>, webSearch?: Config["webSearch"]): Tool[] {
+export function defaultTools(info?: z.infer<typeof ModelInfo>, webSearch?: Config["webSearch"], dataDir?: string): Tool[] {
+  const browser = dataDir ? browserTool(dataDir) : undefined;
   return [shellTool, applyPatchTool, updatePlanTool, readFileTool, listDirTool,
-    ...(info?.supportsImages ? [viewImageTool] : []), ...(webSearch ? [webSearchTool(webSearch)] : [])];
+    ...(info?.supportsImages ? [viewImageTool] : []), ...(webSearch ? [webSearchTool(webSearch)] : []), ...(browser ? [browser] : [])];
 }
