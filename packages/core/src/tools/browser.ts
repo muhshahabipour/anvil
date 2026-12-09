@@ -62,10 +62,12 @@ class Chrome {
     const port = join(this.dir, "DevToolsActivePort");
     rmSync(port, { force: true });
     this.proc = spawn(this.exe, [`--user-data-dir=${this.dir}`, "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check",
-      "--window-size=1100,800", ...(process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY ? ["--headless=new", "--no-sandbox"] : []), "about:blank"], { stdio: "ignore" });
+      "--window-size=1100,800", ...(process.platform === "linux" && (process.env.CI || (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY)) ? ["--headless=new", "--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+    let err = "";
+    this.proc.stderr?.on("data", (d) => (err = (err + d).slice(-400)));
     this.proc.on("exit", () => { this.proc = undefined; this.ws = undefined; });
     for (let i = 0; i < 100 && !existsSync(port); i++) await new Promise((r) => setTimeout(r, 100));
-    if (!existsSync(port)) throw new Error("the browser did not start");
+    if (!existsSync(port)) throw new Error(`the browser did not start${err ? `: ${err.trim()}` : ""}`);
     const [p] = readFileSync(port, "utf8").split("\n");
     const targets = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
     const page = targets.find((t) => t.type === "page");
