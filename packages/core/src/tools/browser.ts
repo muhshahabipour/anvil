@@ -70,9 +70,8 @@ class Chrome {
     for (let i = 0; i < 300 && !p; i++) {
       try {
         p = readFileSync(port, "utf8").split("\n")[0] ?? ""; // on Windows the file can be locked while Chrome writes it: retry
-      } catch {
-        await new Promise((r) => setTimeout(r, 100));
-      }
+      } catch { /* not there yet */ }
+      if (!p) await new Promise((r) => setTimeout(r, 100));
     }
     if (!p) throw new Error(`the browser did not start${err ? `: ${err.trim()}` : ""}`);
     const targets = (await (await fetch(`http://127.0.0.1:${p}/json`)).json()) as { type: string; webSocketDebuggerUrl: string }[];
