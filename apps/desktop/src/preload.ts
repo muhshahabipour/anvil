@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld("anvil", {
   },
   pickFolder: (): Promise<string | undefined> => ipcRenderer.invoke("pick-folder"),
   setSecret: (name: string, value: string): Promise<void> => ipcRenderer.invoke("set-secret", name, value),
+  openFile: (path: string, line?: number): Promise<boolean> => ipcRenderer.invoke("open-file", path, line),
 });

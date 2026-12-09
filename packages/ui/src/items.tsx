@@ -1,54 +1,17 @@
-// Timeline items, drawn with BoardUI components and tokens. Model text is rendered as React elements, never as HTML.
+// Timeline items, drawn with BoardUI components and tokens. Model text is rendered as React elements, never as HTML
+// (markdown.tsx; highlighted code is hljs output, which escapes the text).
 import type { FileChange, Item } from "@anvil/protocol";
 import {
   RiArrowDownSLine, RiCheckboxBlankCircleLine, RiCheckboxCircleFill, RiExternalLinkLine, RiPlugLine, RiTerminalBoxLine,
 } from "@remixicon/react";
-import { Fragment, useContext, useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { AgentThinking } from "@/components/application/agent-thinking/agent-thinking";
 import { Chip, type ChipColor } from "@/components/base/badges/chip";
 import { LinkButton } from "@/components/base/buttons/link-button";
 import { Spinner } from "@/components/base/spinner/spinner";
 import { cx } from "@/utils/cx";
+import { CopyButton, MarkdownText } from "./markdown.tsx";
 import { HostContext } from "./rpc.ts";
-
-const CODE = "rounded-md bg-background-secondary-default px-1 font-mono text-body-2-regular";
-
-function inline(text: string): ReactNode[] {
-  return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/g).map((part, i) =>
-    part.startsWith("`") && part.endsWith("`") && part.length > 2 ? <code key={i} className={CODE}>{part.slice(1, -1)}</code>
-      : part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i} className="text-body-semibold">{part.slice(2, -2)}</strong>
-        : <Fragment key={i}>{part}</Fragment>);
-}
-
-/** Small markdown subset: code fences, lists, headings, inline code and bold. */
-export function Markdown({ text }: { text: string }) {
-  const out: ReactNode[] = [];
-  const fence = /```[^\n]*\n?([\s\S]*?)(?:```|$)/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  const prose = (s: string) => {
-    for (const para of s.split(/\n{2,}/)) {
-      const t = para.trim();
-      if (!t) continue;
-      const lines = t.split("\n");
-      if (lines.every((l) => /^\s*([-*]|\d+\.)\s/.test(l))) {
-        out.push(<ul key={out.length} className="flex list-disc flex-col gap-1 ps-5">
-          {lines.map((l, i) => <li key={i}>{inline(l.replace(/^\s*([-*]|\d+\.)\s/, ""))}</li>)}</ul>);
-      } else if (/^#{1,4}\s/.test(t) && lines.length === 1) {
-        out.push(<p key={out.length} className="text-headline-semibold">{inline(t.replace(/^#+\s/, ""))}</p>);
-      } else {
-        out.push(<p key={out.length} className="whitespace-pre-wrap">{inline(t)}</p>);
-      }
-    }
-  };
-  while ((m = fence.exec(text))) {
-    prose(text.slice(last, m.index));
-    out.push(<pre key={out.length} dir="ltr" className="overflow-x-auto rounded-xl border border-separator-border bg-background-secondary-default p-3 font-mono text-body-2-regular">{m[1]}</pre>);
-    last = fence.lastIndex;
-  }
-  prose(text.slice(last));
-  return <div className="flex flex-col gap-3 text-body-regular text-text-primary" dir="auto">{out}</div>;
-}
 
 const KIND: Record<FileChange["kind"], { label: string; color: ChipColor }> = {
   add: { label: "Added", color: "lime" },
@@ -154,7 +117,16 @@ export function ItemView({ item, live }: { item: Item; live: boolean }) {
         </div>
       );
     case "agentMessage":
-      return <Markdown text={item.text} />;
+      return (
+        <div className="group/reply flex flex-col gap-1">
+          <MarkdownText text={item.text} />
+          {!live && item.text && (
+            <div className="-ms-1.5 flex opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/reply:opacity-100">
+              <CopyButton text={item.text} label="Copy reply" />
+            </div>
+          )}
+        </div>
+      );
     case "reasoning":
       return <Reasoning text={item.text} live={live} />;
     case "plan": {

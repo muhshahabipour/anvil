@@ -28,11 +28,12 @@ test("VS Code: context from the editor, patch, native diff", { timeout: 300_000 
   const ws = mkdtempSync(join(tmpdir(), "anvil-vs-ws-"));
   mkdirSync(join(ws, "src"));
   writeFileSync(join(ws, "src", "app.ts"), "export function greet(name: string) {\n  return 'Hi ' + name;\n}\n");
+  writeFileSync(join(ws, "src", "util.ts"), "// helpers\nexport const shout = (s: string) => s.toUpperCase();\n");
 
   const fp = await startFakeProvider({ apiKey: "sk-vs", script: [
     { toolCalls: [{ name: "apply_patch", arguments: { patch:
       "*** Begin Patch\n*** Update File: src/app.ts\n export function greet(name: string) {\n-  return 'Hi ' + name;\n+  return `Hello, ${name}!`;\n }\n*** End Patch" } }] },
-    { text: "Switched `greet` to a template literal with a friendlier greeting." },
+    { text: "Switched `greet` to a template literal with a friendlier greeting. A helper is in `src/util.ts:2`." },
   ] });
   t.after(() => fp.close());
   const home = mkdtempSync(join(tmpdir(), "anvil-vs-home-"));
@@ -84,4 +85,10 @@ test("VS Code: context from the editor, patch, native diff", { timeout: 300_000 
   await page.locator(".tab", { hasText: "Anvil: applied" }).waitFor({ timeout: 10_000 });
   await page.waitForTimeout(800);
   await page.screenshot({ path: join(SHOTS, "vs-3-native-diff.png") });
+
+  // A file the reply names opens in the editor.
+  await wv.getByRole("link", { name: "src/util.ts:2" }).click();
+  await page.locator(".tab", { hasText: "util.ts" }).waitFor({ timeout: 10_000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(SHOTS, "vs-4-file-link.png") });
 });

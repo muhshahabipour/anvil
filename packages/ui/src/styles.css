@@ -17,3 +17,33 @@
   --font-mono-source: "Cascadia Code", "Cascadia Mono", Consolas, "SF Mono";
 }
 html, body, #root { height: 100%; }
+
+/* Code highlighting (highlight.js classes). BoardUI has no syntax tokens, so this is the one place with its own
+   palette: GitHub-like hues, with a lighter set for dark mode. */
+:root {
+  --syn-keyword: #cf222e; --syn-string: #0a3069; --syn-comment: #6e7781; --syn-number: #0550ae;
+  --syn-title: #8250df; --syn-type: #953800; --syn-attr: #0550ae; --syn-tag: #116329;
+  --syn-add-bg: #dafbe1; --syn-add: #116329; --syn-del-bg: #ffebe9; --syn-del: #82071e;
+  --reply-link: var(--color-accent-600); --reply-link-active: var(--color-accent-800);
+}
+.dark {
+  --syn-keyword: #ff7b72; --syn-string: #a5d6ff; --syn-comment: #8b949e; --syn-number: #79c0ff;
+  --syn-title: #d2a8ff; --syn-type: #ffa657; --syn-attr: #79c0ff; --syn-tag: #7ee787;
+  --syn-add-bg: #033a16; --syn-add: #aff5b4; --syn-del-bg: #67060c; --syn-del: #ffdcd7;
+  /* accent-600 is below 4.5:1 on the dark surfaces */
+  --reply-link: var(--color-accent-400); --reply-link-active: var(--color-accent-300);
+}
+.hljs-keyword, .hljs-doctag, .hljs-meta .hljs-keyword, .hljs-template-tag, .hljs-type.hljs-keyword { color: var(--syn-keyword); }
+.hljs-string, .hljs-regexp, .hljs-meta .hljs-string, .hljs-char.escape_ { color: var(--syn-string); }
+.hljs-comment, .hljs-quote, .hljs-meta { color: var(--syn-comment); }
+.hljs-comment { font-style: italic; }
+.hljs-number, .hljs-literal, .hljs-variable.constant_, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--syn-number); }
+.hljs-title, .hljs-title.function_, .hljs-section { color: var(--syn-title); }
+.hljs-type, .hljs-built_in, .hljs-title.class_, .hljs-params { color: var(--syn-type); }
+.hljs-attr, .hljs-attribute, .hljs-property, .hljs-variable, .hljs-template-variable, .hljs-selector-attr,
+.hljs-selector-class, .hljs-selector-id { color: var(--syn-attr); }
+.hljs-tag, .hljs-name, .hljs-selector-tag, .hljs-selector-pseudo { color: var(--syn-tag); }
+.hljs-addition { color: var(--syn-add); background: var(--syn-add-bg); }
+.hljs-deletion { color: var(--syn-del); background: var(--syn-del-bg); }
+.hljs-section, .hljs-strong { font-weight: 600; }
+.hljs-emphasis { font-style: italic; }

@@ -198,3 +198,85 @@ test("changes panel: revert a hunk and commit from the UI", { timeout: 120_000 }
   assert.equal(g("log", "-1", "--format=%s"), "Scale v2\n");
   await page.screenshot({ path: join(SHOTS, "9-changes-commit.png") });
 });
+
+test("replies: markdown, file links that open in an editor, web links, copy", { timeout: 120_000 }, async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const ws = mkdtempSync(join(tmpdir(), "anvil-e2e-md-"));
+  mkdirSync(join(ws, "src"));
+  writeFileSync(join(ws, "src", "retry.ts"), "// retry\n\nexport const MAX = 3;\n");
+  const reply = [
+    "## Retry policy",
+    "",
+    "It lives in `src/retry.ts:3`; see [the docs](https://example.com/retries). Also `src/gone.ts`, *gone*.",
+    "",
+    "| Attempt | Delay |",
+    "|---|---|",
+    "| 1 | 1 s |",
+    "| 2 | 4 s |",
+    "",
+    "1. first",
+    "2. second",
+    "",
+    "> capped at 20 s",
+    "",
+    "```ts",
+    "export const MAX = 3; // attempts",
+    "```",
+  ].join("\n");
+  const fp = await startFakeProvider({ script: [{ text: reply }] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  // Record what would leave the app instead of opening real windows.
+  await app.evaluate(({ dialog, shell }, folder) => {
+    dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
+    const opened: string[] = ((globalThis as { opened?: string[] }).opened = []);
+    shell.openExternal = async (url: string) => void opened.push(url);
+    shell.showItemInFolder = (p: string) => void opened.push(`reveal:${p}`);
+  }, ws);
+  const opened = () => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  await page.getByRole("button", { name: "Open folder…" }).click();
+  const box = page.getByRole("textbox", { name: "Message", exact: true });
+  await box.fill("Where is the retry policy?");
+  await box.press("Enter");
+  // The reply streams in; its copy button appears once it is complete.
+  await page.getByRole("button", { name: "Copy reply" }).waitFor({ state: "attached", timeout: 20_000 });
+
+  await page.screenshot({ path: join(SHOTS, "10-reply.png") });
+  assert.equal(await page.getByRole("cell", { name: "4 s" }).count(), 1, "table rendered");
+  assert.equal(await page.locator("ol li").filter({ hasText: "second" }).count(), 1, "ordered list rendered");
+  assert.ok(await page.locator(".hljs-keyword").count() > 0, "code highlighted");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOTS, "11-reply-dark.png") });
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // A file path opens in VS Code at the line when it is installed, otherwise it is shown in its folder.
+  await page.getByRole("link", { name: "src/retry.ts:3" }).click();
+  await page.waitForTimeout(300);
+  const file = (await opened()).at(-1) ?? "";
+  assert.ok(/^vscode:\/\/file\/.*retry\.ts:3$/.test(file) || file === `reveal:${join(ws, "src", "retry.ts")}`, file);
+
+  const gone = page.getByRole("link", { name: "src/gone.ts" });
+  await gone.click();
+  await page.waitForFunction(() => [...document.querySelectorAll("a")].some((a) => a.title.startsWith("Not found:")));
+
+  await page.getByRole("link", { name: "the docs" }).click();
+  await page.waitForTimeout(300);
+  assert.equal((await opened()).at(-1), "https://example.com/retries");
+
+  await page.getByRole("heading", { name: "Retry policy", exact: true }).hover();
+  await page.getByRole("button", { name: "Copy reply" }).click();
+  await page.getByRole("button", { name: "Copied" }).waitFor();
+  // Windows hands clipboard text back with \r\n line ends.
+  assert.equal((await app.evaluate(({ clipboard }) => clipboard.readText())).replace(/\r\n/g, "\n"), reply);
+});

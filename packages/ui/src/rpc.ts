@@ -13,6 +13,8 @@ export interface Bridge {
   pickFolder(): Promise<string | undefined>;
   /** Store an API key in the host's protected storage; the host restarts the core so it can read it. */
   setSecret(name: string, value: string): Promise<void>;
+  /** Open a file a reply points at (absolute path), at `line` where the host can. False: it does not exist. */
+  openFile?(path: string, line?: number): Promise<boolean>;
   // Optional host features (the VS Code extension provides them; the desktop app does not).
   /** Show a change in the host's own diff editor. `applied`: the change is already on disk. */
   openDiff?(change: FileChange, cwd: string, applied: boolean): void;

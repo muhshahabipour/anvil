@@ -216,6 +216,9 @@ class ChatView implements vscode.WebviewViewProvider {
       case "openDiff":
         if (m.change && typeof m.change.path === "string" && typeof m.cwd === "string") await this.openDiff(m.change, m.cwd, !!m.applied);
         break;
+      case "openFile":
+        this.reply(m.id, typeof m.path === "string" && await openFile(m.path, typeof m.line === "number" ? m.line : undefined));
+        break;
     }
   }
 
@@ -236,6 +239,24 @@ class ChatView implements vscode.WebviewViewProvider {
     await vscode.commands.executeCommand("vscode.diff", left, right,
       `${change.movePath ?? change.path} (Anvil: ${applied ? "applied" : "proposed"})`, { preview: true });
   }
+}
+
+/** A file a reply points at: opened in an editor at the line; a folder is revealed in the Explorer. */
+async function openFile(path: string, line?: number): Promise<boolean> {
+  const uri = vscode.Uri.file(path);
+  let stat: vscode.FileStat;
+  try {
+    stat = await vscode.workspace.fs.stat(uri);
+  } catch {
+    return false;
+  }
+  if (stat.type & vscode.FileType.Directory) {
+    await vscode.commands.executeCommand("revealInExplorer", uri);
+    return true;
+  }
+  const at = line && Number.isInteger(line) && line > 0 ? new vscode.Position(line - 1, 0) : undefined;
+  await vscode.window.showTextDocument(uri, { preview: true, ...(at ? { selection: new vscode.Range(at, at) } : {}) });
+  return true;
 }
 
 async function pickFolder(): Promise<string | undefined> {

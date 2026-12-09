@@ -87,6 +87,8 @@ export function systemPrompt(cwd: string, home?: string): string {
     "For multi-step work keep a short plan with update_plan.",
     "If a command or patch is declined, do not retry it the same way; adapt or ask the user.",
     "When done, reply with a brief summary of what changed and how you verified it.",
+    "Replies are rendered as GitHub-flavoured markdown. Refer to files as inline code with a path relative to the working "
+      + "directory and, when it helps, a line: `src/app.ts:42`. The user can click these to open the file. Link web pages with [text](url).",
     ...(instructions ? ["", "Project instructions from AGENTS.md files follow. More deeply nested files take precedence.", instructions] : []),
     ...(skills.length ? ["", "Skills: when a task matches one, read its SKILL.md with read_file first and follow it.",
       ...skills.map((s) => `- ${s.name}: ${s.description} (${s.path})`)] : []),
