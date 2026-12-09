@@ -12,9 +12,9 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # reads the version from packageManager
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6 # reads the version from packageManager
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -30,9 +30,9 @@ jobs:
   desktop:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -40,7 +40,7 @@ jobs:
       - run: pnpm --filter @anvil/desktop e2e
         env:
           E2E_SHOTS: ${{ runner.temp }}/shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-screenshots
@@ -49,7 +49,7 @@ jobs:
       # Built after e2e: the e2e run checks the approval flow, which the helper (found in the repo in dev) would bypass.
       - run: node packages/sandbox-win/build.mjs
       - run: pnpm --filter @anvil/desktop dist:win
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: anvil-windows-installer
           path: apps/desktop/release/*.exe
