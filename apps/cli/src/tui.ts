@@ -82,9 +82,9 @@ function approvalText(a: Approval, p: ReturnType<typeof painter>): string {
     + a.params.changes.map((c) => `  ${p.bold(c.path)}\n` + diff(c.unifiedDiff, p, 30).split("\n").map((l) => "  " + l).join("\n")).join("\n");
 }
 
-export type AppProps = { client: Client; opts: CliOptions; prompt: string; style?: Style; onThread?: (id: string) => void; copy?: typeof copyText };
+export type AppProps = { client: Client; opts: CliOptions; prompt: string; style?: Style; onFail?: (message: string) => void; onThread?: (id: string) => void; copy?: typeof copyText };
 
-export function App({ client, opts, prompt, style = detectStyle(), onThread, copy = copyText }: AppProps): ReactNode {
+export function App({ client, opts, prompt, style = detectStyle(), onThread, onFail, copy = copyText }: AppProps): ReactNode {
   const { exit } = useApp();
   const { stdout } = useStdout();
   const width = Math.max(40, (stdout.columns || 80) - 2);
@@ -306,7 +306,7 @@ export function App({ client, opts, prompt, style = detectStyle(), onThread, cop
         } else await newThread();
         if (prompt.trim()) await submit(prompt);
       } catch (e) {
-        print(p.red(`✘ ${(e as Error).message}`));
+        onFail?.((e as Error).message); // printed after Ink is gone: a line printed here is lost by the exit
         exit();
       }
     })();
@@ -378,9 +378,11 @@ const ctx = (u?: TokenUsage) => u?.contextUsed && u.contextWindow ? `${Math.roun
 export async function interactive(opts: CliOptions, prompt: string): Promise<number> {
   const client = new Client(opts.config);
   let thread: string | undefined;
-  const app = render(h(App, { client, opts, prompt, onThread: (id) => { thread = id; } }), { exitOnCtrlC: false });
+  let failed: string | undefined;
+  const app = render(h(App, { client, opts, prompt, onFail: (m) => { failed = m; }, onThread: (id) => { thread = id; } }), { exitOnCtrlC: false });
   await app.waitUntilExit();
   await client.shutdown();
+  if (failed) return process.stderr.write(`anvil: ${failed}\n`), 2;
   if (thread) process.stderr.write(`\x1b[2mresume with: anvil --resume ${thread}\x1b[0m\n`);
   return 0;
 }

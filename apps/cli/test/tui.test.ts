@@ -115,3 +115,16 @@ test("interactive session: a turn with an approval, a reply, slash commands", as
   ui.stdin.write("\r");
   await until("unknown command", () => screen().includes("Unknown command /nope"), screen);
 });
+
+test("no settings: the reason is reported to the caller instead of vanishing with the screen", async (t) => {
+  const before = process.env.ANVIL_HOME;
+  const home = process.env.ANVIL_HOME = mkdtempSync(join(tmpdir(), "anvil-noconfig-"));
+  t.after(() => { if (before === undefined) delete process.env.ANVIL_HOME; else process.env.ANVIL_HOME = before; });
+  const client = new Client(join(home, "config.toml"));
+  t.after(() => client.shutdown());
+  const reason = await new Promise<string>((done) => {
+    const app = render(createElement(App, { client, opts: {} as never, prompt: "", onFail: done }));
+    t.after(() => app.unmount());
+  });
+  assert.match(reason, /config/);
+});
