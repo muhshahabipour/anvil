@@ -107,7 +107,8 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" apps/cli/dist/anvil-coding-agent-*.tgz --clobber
       - name: Publish the CLI to npm
         if: github.repository == 'muhshahabipour/anvil' # the Trusted Publisher set on npmjs.com; forks skip
-        run: npm publish apps/cli/dist/anvil-coding-agent-*.tgz --access public
+        continue-on-error: true # a refused npm publish must not hold the desktop and VS Code release as a draft
+        run: npm publish apps/cli/dist/anvil-coding-agent-*.tgz --access public --loglevel verbose # verbose says why OIDC was refused
       - name: Publish to the VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
         working-directory: apps/vscode

@@ -49,7 +49,10 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.6](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.6)**: the browser starts reliably on
+**New in [v0.1.7](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.7)**: the terminal app says why it cannot
+start (for example, no settings yet) instead of just closing.
+
+**In [v0.1.6](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.6)**: the browser starts reliably on
 Windows.
 
 **In [v0.1.5](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.5)**: the terminal app is on npm
