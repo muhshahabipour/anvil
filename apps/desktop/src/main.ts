@@ -235,14 +235,36 @@ function setupUpdates() {
   autoUpdater.logger = { info: (m: unknown) => log(`[update] ${m}`), warn: (m: unknown) => log(`[update] ${m}`),
     error: (m: unknown) => log(`[update] ${m}`), debug: () => {} };
   autoUpdater.on("checking-for-update", () => setUpdate({ state: "checking" }));
-  autoUpdater.on("update-available", (i) => setUpdate({ state: "available", version: i.version }));
+  autoUpdater.on("update-available", (i) => {
+    setUpdate({ state: "available", version: i.version });
+    notifyUpdate(i.version);
+  });
   autoUpdater.on("update-not-available", () => setUpdate({ state: "uptodate" }));
   autoUpdater.on("download-progress", (p) => setUpdate({ state: "downloading", version: String(update.version ?? ""), percent: Math.round(p.percent) }));
   autoUpdater.on("update-downloaded", (i) => setUpdate({ state: "ready", version: i.version }));
   autoUpdater.on("error", (e) => setUpdate({ state: "error", message: e.message, version: update.version }));
   if (!canUpdate()) return;
-  void checkUpdate();
-  setInterval(() => { if (update.state === "idle" || update.state === "uptodate") void checkUpdate(); }, 6 * 3600_000).unref();
+  // Check at start (a little late, so a slow network at login is not an instant error), then every 3 hours and
+  // whenever the window gets focus after an hour. A failed check is retried too (offline at start is common).
+  const again = () => { if (update.state === "idle" || update.state === "uptodate" || update.state === "error") void checkUpdate(); };
+  setTimeout(again, 5000).unref();
+  setInterval(again, 3 * 3600_000).unref();
+  app.on("browser-window-focus", () => { if (Date.now() - lastCheck > 3600_000) again(); });
+}
+
+let lastCheck = 0;
+let notifiedVersion = "";
+/** One system notification per new version; clicking it brings the window forward, where the sidebar card offers Update. */
+function notifyUpdate(version: string) {
+  if (notifiedVersion === version || !Notification.isSupported()) return;
+  notifiedVersion = version;
+  const n = new Notification({ title: "Anvil: a new version is out", body: `Version ${version} is ready to download. Open Anvil and press Update.` });
+  n.on("click", () => {
+    if (win?.isMinimized()) win.restore();
+    win?.show();
+    win?.focus();
+  });
+  n.show();
 }
 
 async function checkUpdate() {
@@ -250,8 +272,11 @@ async function checkUpdate() {
   if (FAKE_UPDATE) {
     setUpdate({ state: "checking" });
     await wait(150);
-    return setUpdate(FAKE_UPDATE === "none" ? { state: "uptodate" } : { state: "available", version: FAKE_UPDATE });
+    if (FAKE_UPDATE === "none") return setUpdate({ state: "uptodate" });
+    setUpdate({ state: "available", version: FAKE_UPDATE });
+    return notifyUpdate(FAKE_UPDATE);
   }
+  lastCheck = Date.now();
   try {
     await autoUpdater.checkForUpdates();
   } catch (e) {
@@ -276,9 +301,23 @@ async function downloadUpdate() {
 ipcMain.handle("update-get", () => update);
 ipcMain.handle("update-check", () => checkUpdate());
 ipcMain.handle("update-download", () => downloadUpdate());
-ipcMain.handle("update-install", () => {
+ipcMain.handle("update-install", async () => {
   if (FAKE_UPDATE) return void ((globalThis as { installed?: boolean }).installed = true);
-  setImmediate(() => autoUpdater.quitAndInstall());
+  // The installer cannot replace Anvil.exe while any process of it lives: the engine runs from the same exe
+  // (ELECTRON_RUN_AS_NODE) and the browser window is hidden rather than closed. Stop both first, then install
+  // silently and start the new version ourselves (the default leaves the app closed).
+  stopping = true;
+  rmSync(ENDPOINT, { force: true });
+  browserWin?.destroy();
+  const old = core;
+  core = null;
+  if (old && old.exitCode === null) {
+    const gone = new Promise((r) => old.once("exit", r));
+    old.stdin?.end();
+    await Promise.race([gone, wait(3000)]);
+    old.kill();
+  }
+  setImmediate(() => autoUpdater.quitAndInstall(true, true));
 });
 ipcMain.handle("update-release", () => shell.openExternal(RELEASES));
 app.on("window-all-closed", () => app.quit());

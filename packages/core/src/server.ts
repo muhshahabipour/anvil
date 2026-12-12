@@ -5,7 +5,7 @@ import {
   type Params, type Result,
 } from "@anvil/protocol";
 import { existsSync, statSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { runTurn, Thread, type ApprovalRequest } from "./agent.ts";
 import { loadConfig, resolveModel, resolveSecret, stringifyConfig } from "./config.ts";
@@ -170,6 +170,24 @@ export class AppServer {
     },
 
     "thread/list": async (p) => ({ threads: this.store.list(p) }),
+
+    "thread/rename": async ({ threadId, title }) => {
+      const l = this.liveThread(threadId);
+      l.thread.summary.title = title;
+      this.store.append(threadId, { t: "thread", thread: l.thread.summary });
+      return {};
+    },
+
+    "thread/delete": async ({ threadId }) => {
+      const l = this.liveThread(threadId);
+      l.running?.ac.abort();
+      this.live.delete(threadId);
+      const chats = join(this.opts.dataDir, "chats");
+      const { cwd } = l.thread.summary;
+      if (dirname(cwd) === chats) await rm(cwd, { recursive: true, force: true }); // only a no-project chat's own folder
+      this.store.remove(threadId);
+      return {};
+    },
 
     "thread/archive": async ({ threadId, archived }) => {
       const l = this.liveThread(threadId);
