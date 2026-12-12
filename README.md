@@ -54,7 +54,11 @@ old `.tgz` install). Your settings and history are kept; they are not part of th
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.8](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.8)**: a **+** on each project in the sidebar
+**New in [v0.1.9](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.9)**: rename, archive and delete threads from the
+sidebar; the desktop app checks for updates by itself and shows a notification; "Restart to update" now closes everything
+first and reopens Anvil (it did not come back on Windows).
+
+**In [v0.1.8](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.8)**: a **+** on each project in the sidebar
 starts a new thread in that project; the install notes say to uninstall an older version first.
 
 **In [v0.1.7](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.7)**: the terminal app says why it cannot
