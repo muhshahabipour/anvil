@@ -5,6 +5,10 @@ endpoint (Ollama, vLLM, LM Studio, OpenRouter, a company gateway), the OpenAI Re
 
 ## 1. Install
 
+If an older version is installed, **uninstall it first, then install the new one** (your settings and history stay):
+Windows: Settings → Apps → Anvil → Uninstall. macOS: drag Anvil from Applications to the Trash. Linux: delete the AppImage,
+or `sudo apt remove anvil`. VS Code: uninstall the Anvil extension. Terminal: `npm uninstall -g anvil-cli anvil-coding-agent`.
+
 - **Windows**: run `Anvil-Setup-<version>-x64.exe` (`-arm64` on ARM PCs). It is not signed yet, so SmartScreen asks:
   **More info** → **Run anyway**.
 - **macOS**: open `Anvil-<version>-mac-arm64.dmg` (`-mac-x64` on Intel Macs) and drag Anvil to Applications. It is

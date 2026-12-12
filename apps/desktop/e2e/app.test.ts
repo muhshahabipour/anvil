@@ -343,8 +343,14 @@ test("no project: chat without a folder, skills listed in Settings", { timeout: 
   await page.getByRole("button", { name: "Send" }).click();
   await page.getByText("Hello from a chat.").waitFor();
   await page.getByText("No project").first().waitFor();
-  await page.getByRole("button", { name: "Chats" }).waitFor();
+  await page.getByRole("button", { name: "Chats", exact: true }).waitFor();
   await page.screenshot({ path: join(SHOTS, "14-chat-no-project.png") });
+
+  // The + on a project row starts another thread in that same place, without asking for a folder.
+  await page.getByRole("button", { name: "New thread in Chats" }).click();
+  await page.getByRole("heading", { name: "New thread" }).waitFor();
+  await page.getByText("Hello from a chat.").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Chats", exact: true }).waitFor();
 
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Skills" }).click();

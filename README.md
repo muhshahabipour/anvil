@@ -47,6 +47,11 @@ Get the latest version from [Releases](https://github.com/muhshahabipour/anvil/r
 | VS Code | `anvil-vscode-<version>.vsix` | Extensions → `...` → **Install from VSIX** |
 | Terminal | `npm install -g anvil-coding-agent` (or the `anvil-coding-agent-<version>.tgz` file) | Node 22+; then run `anvil` ([details](#terminal)) |
 
+**Already have an older version? Remove it first, then install the new one.** Windows: Settings → Apps → Anvil → Uninstall.
+macOS: drag Anvil from Applications to the Trash. Linux: delete the AppImage, or `sudo apt remove anvil`. VS Code: uninstall
+the Anvil extension, then install the new `.vsix`. Terminal: `npm uninstall -g anvil-cli anvil-coding-agent` (the first name is the
+old `.tgz` install). Your settings and history are kept; they are not part of the app.
+
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
 **New in [v0.1.7](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.7)**: the terminal app says why it cannot
