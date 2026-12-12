@@ -309,7 +309,7 @@ release, builds every platform into it in parallel, and publishes it only when a
 | Open VSX | `OVSX_PAT` |
 | npm (`anvil-coding-agent`) | no secret: a Trusted Publisher on npmjs.com (this repo, `release.yml`) |
 
-Installed desktop builds check for updates at start and install them on quit (`ANVIL_NO_UPDATE=1` turns that off).
+Installed desktop builds check for updates at start, every 3 hours and when you come back to the window, show a notification and a card in the sidebar, and download only when you press Update.
 Logs for support: `<data>/logs/core.log`.
 
 Local packaging: `pnpm --filter @anvil/desktop dist:dir` (unpacked app for this OS), `pnpm --filter anvil-vscode package` (.vsix).
