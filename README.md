@@ -54,7 +54,10 @@ old `.tgz` install). Your settings and history are kept; they are not part of th
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.7](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.7)**: the terminal app says why it cannot
+**New in [v0.1.8](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.8)**: a **+** on each project in the sidebar
+starts a new thread in that project; the install notes say to uninstall an older version first.
+
+**In [v0.1.7](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.7)**: the terminal app says why it cannot
 start (for example, no settings yet) instead of just closing.
 
 **In [v0.1.6](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.6)**: the browser starts reliably on
