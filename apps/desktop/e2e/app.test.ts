@@ -352,6 +352,22 @@ test("no project: chat without a folder, skills listed in Settings", { timeout: 
   await page.getByText("Hello from a chat.").waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Chats", exact: true }).waitFor();
 
+  // Rename, archive, restore and delete from the thread row.
+  const row = page.getByRole("button", { name: /^hi( now| \d+[mhd])?$/ });
+  await row.hover();
+  await page.getByRole("button", { name: "Rename hi" }).click();
+  await page.getByRole("textbox", { name: "Thread name" }).fill("Renamed chat");
+  await page.getByRole("textbox", { name: "Thread name" }).press("Enter");
+  await page.getByRole("button", { name: /^Renamed chat( now| \d+[mhd])?$/ }).hover();
+  await page.getByRole("button", { name: "Archive Renamed chat" }).click();
+  await page.getByRole("button", { name: /^Archived \(1\)/ }).click();
+  await page.getByRole("button", { name: /^Renamed chat( now| \d+[mhd])?$/ }).hover();
+  await page.getByRole("button", { name: "Restore Renamed chat" }).click();
+  await page.getByRole("button", { name: /^Renamed chat( now| \d+[mhd])?$/ }).hover();
+  await page.getByRole("button", { name: "Delete Renamed chat" }).click();
+  await page.getByRole("group", { name: "Delete thread?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: /^Renamed chat( now| \d+[mhd])?$/ }).waitFor({ state: "detached" });
+
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Skills" }).click();
   await page.getByText("Write release notes from a list of changes").waitFor();

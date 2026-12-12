@@ -76,6 +76,9 @@ export const clientRequests = {
     result: z.object({ threads: z.array(ThreadSummary), nextCursor: z.string().optional() }),
   },
   "thread/archive": { params: z.object({ threadId, archived: z.boolean().default(true) }), result: empty },
+  "thread/rename": { params: z.object({ threadId, title: z.string().trim().min(1).max(200) }), result: empty },
+  /** Removes the thread's history for good (not the project's files; a chat without a project loses its private folder too). */
+  "thread/delete": { params: z.object({ threadId }), result: empty },
   "turn/start": {
     params: z.object({
       threadId,

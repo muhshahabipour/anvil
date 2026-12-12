@@ -1,7 +1,7 @@
 // One append-only JSONL file per thread: sessions/YYYY/MM/<threadId>.jsonl. Written before the UI hears of it.
 import type { Item, ThreadSummary, TokenUsage } from "@anvil/protocol";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { JournalEntry } from "./tools/patch.ts";
 import type { Msg } from "./types.ts";
@@ -40,6 +40,10 @@ export class Store {
     mkdirSync(dirname(f), { recursive: true });
     // Sync on purpose: records stay in order and are on disk before the event reaches a client.
     appendFileSync(f, JSON.stringify(rec) + "\n");
+  }
+
+  remove(threadId: string) {
+    rmSync(this.file(threadId), { force: true });
   }
 
   load(threadId: string): Loaded {

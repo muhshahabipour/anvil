@@ -1,6 +1,6 @@
 import type { ApprovalDecision, Item, ThreadSummary, TokenUsage, UserInput } from "@anvil/protocol";
 import {
-  RiAddLine, RiArrowGoBackLine, RiChat3Line, RiArrowRightSLine, RiArrowUpLine, RiCloseLine, RiFileTextLine, RiFolderLine, RiFolderOpenLine,
+  RiAddLine, RiArchiveLine, RiArrowGoBackLine, RiChat3Line, RiDeleteBinLine, RiInboxUnarchiveLine, RiPencilLine, RiArrowRightSLine, RiArrowUpLine, RiCloseLine, RiFileTextLine, RiFolderLine, RiFolderOpenLine,
   RiGitBranchLine, RiGitCommitLine, RiGitMergeLine, RiGitPullRequestLine, RiLayoutRightLine, RiSettings3Line, RiSparkling2Line, RiStopFill,
 } from "@remixicon/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -52,6 +52,7 @@ export function App({ bridge }: { bridge: Bridge }) {
   const [engine, setEngine] = useState<{ version: string; configPath: string }>();
   const openSettings = (page: SettingsPageId = "provider") => setSettings({ open: true, page });
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const [archivedThreads, setArchivedThreads] = useState<ThreadSummary[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
   const [running, setRunning] = useState<Record<string, string>>({}); // threadId -> turnId
   const [approvals, setApprovals] = useState<Pending[]>([]);
@@ -68,11 +69,23 @@ export function App({ bridge }: { bridge: Bridge }) {
   const notify = (status: Status, title: string, text: ReactNode) => setBanner((b) => ({ status, title, text, n: (b?.n ?? 0) + 1 }));
   const say = (err: boolean, text: string, title = err ? "Something went wrong" : "Retrying") => notify(err ? "error" : "information", title, text);
 
-  const refreshThreads = () => rpc.request("thread/list", {}).then((r) => {
+  const refreshThreads = () => (void rpc.request("thread/list", { archived: true }).then((r) => setArchivedThreads(r.threads), () => {}),
+    rpc.request("thread/list", {}).then((r) => {
     setThreads(r.threads);
     // The core names a thread from its first message; keep the open header in step.
     setOpen((o) => o && { ...o, thread: r.threads.find((t) => t.id === o.thread.id) ?? o.thread });
-  }, () => {});
+  }, () => {}));
+
+  /** Rename, archive/restore and delete from the sidebar; the open thread closes when it goes away. */
+  async function manage(id: string, action: () => Promise<unknown>, closes = false) {
+    try {
+      await action();
+      if (closes && openId.current === id) setOpen(null);
+    } catch (e) {
+      say(true, (e as Error).message);
+    }
+    void refreshThreads();
+  }
 
   useEffect(() => {
     let key = 0;
@@ -220,7 +233,10 @@ export function App({ bridge }: { bridge: Bridge }) {
           <IconButton icon={RiSettings3Line} size="small" aria-label="Settings" onClick={toggleSettings} />
         </div>
 
-        <Sidebar bridge={bridge} threads={threads} openId={open?.thread.id} running={running} asking={asking} settingsOpen={settings.open} hasConfig={hasConfig}
+        <Sidebar bridge={bridge} archived={archivedThreads}
+          onRename={(id, title) => void manage(id, () => rpc.request("thread/rename", { threadId: id, title }))}
+          onArchive={(id, archived) => void manage(id, () => rpc.request("thread/archive", { threadId: id, archived }), archived)}
+          onDelete={(id) => void manage(id, () => rpc.request("thread/delete", { threadId: id }), true)} threads={threads} openId={open?.thread.id} running={running} asking={asking} settingsOpen={settings.open} hasConfig={hasConfig}
           onNew={() => void newThread()} onNewIn={(dir) => void newThread(dir === CHATS ? false : dir)} onOpen={(id) => void openThread(id)} onSettings={toggleSettings} />
 
         <main className="flex min-h-0 min-w-0 flex-1 gap-2 md:py-2 md:pe-2">
@@ -317,12 +333,14 @@ const CHATS = "\0chats";
 const isChat = (cwd: string) => /[\\/]chats[\\/]th_[^\\/]+$/.test(cwd);
 
 /** Threads grouped by project folder, newest first, like an editor's explorer. */
-function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasConfig, onNew, onNewIn, onOpen, onSettings }: {
-  bridge: Bridge; threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
+function Sidebar({ bridge, archived, onRename, onArchive, onDelete, threads, openId, running, asking, settingsOpen, hasConfig, onNew, onNewIn, onOpen, onSettings }: {
+  bridge: Bridge; archived: ThreadSummary[]; onRename: (id: string, title: string) => void;
+  onArchive: (id: string, archived: boolean) => void; onDelete: (id: string) => void; threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
   onNew: () => void; onNewIn: (dir: string) => void; onOpen: (id: string) => void; onSettings: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const upd = useUpdate(bridge);
+  const [showArchived, setShowArchived] = useState(false);
   const groups = new Map<string, ThreadSummary[]>();
   for (const t of threads) {
     const key = isChat(t.cwd) ? CHATS : t.worktree?.repoRoot ?? t.cwd;
@@ -361,22 +379,79 @@ function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasCo
                 aria-label={`New thread in ${dir === CHATS ? "Chats" : folderName(dir)}`} onClick={() => onNewIn(dir)} />
               </div>
               {!shut && list.map((t) => (
-                <button key={t.id} type="button" onClick={() => onOpen(t.id)} title={t.cwd}
-                  className={cx(row, "ps-9 text-body-2-regular", t.id === openId
-                    ? "bg-background-tertiary-default text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover")}>
-                  <span className="min-w-0 flex-1 truncate" dir="auto">{t.title || "Untitled"}</span>
-                  {running[t.id] || asking.has(t.id)
-                    ? <StatusDot color={asking.has(t.id) ? "yellow" : "green"} aria-label={asking.has(t.id) ? "Needs approval" : "Running"} />
-                    : <span className="shrink-0 text-caption-1-regular text-text-tertiary">{ago(t.updatedAt)}</span>}
-                </button>
+                <ThreadRow key={t.id} t={t} row={row} active={t.id === openId} busy={!!running[t.id]} asking={asking.has(t.id)}
+                  onOpen={() => onOpen(t.id)} onRename={(title) => onRename(t.id, title)} onArchive={() => onArchive(t.id, true)} onDelete={() => onDelete(t.id)} />
               ))}
             </div>
           );
         })}
-        {!threads.length && <p className="px-3 text-body-2-regular text-text-tertiary">No threads yet.</p>}
+        {!threads.length && !archived.length && <p className="px-3 text-body-2-regular text-text-tertiary">No threads yet.</p>}
+        {archived.length > 0 && (
+          <div className="flex flex-col gap-0.5">
+            <button type="button" aria-expanded={showArchived} onClick={() => setShowArchived((v) => !v)}
+              className={cx(row, "text-body-medium text-text-secondary hover:bg-background-secondary-hover")}>
+              <RiArchiveLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />
+              <span className="truncate">Archived ({archived.length})</span>
+            </button>
+            {showArchived && archived.map((t) => (
+              <ThreadRow key={t.id} t={t} row={row} archived active={t.id === openId} busy={false} asking={false}
+                onOpen={() => onOpen(t.id)} onRename={(title) => onRename(t.id, title)} onArchive={() => onArchive(t.id, false)} onDelete={() => onDelete(t.id)} />
+            ))}
+          </div>
+        )}
       </nav>
       <UpdateCard bridge={bridge} u={upd} quiet />
     </aside>
+  );
+}
+
+/** One thread in the sidebar: open it; on hover rename, archive (or restore) and delete (asks first). */
+function ThreadRow({ t, row, active, busy, asking, archived, onOpen, onRename, onArchive, onDelete }: {
+  t: ThreadSummary; row: string; active: boolean; busy: boolean; asking: boolean; archived?: boolean;
+  onOpen: () => void; onRename: (title: string) => void; onArchive: () => void; onDelete: () => void;
+}) {
+  const [mode, setMode] = useState<"idle" | "rename" | "delete">("idle");
+  const label = t.title || "Untitled";
+  if (mode === "rename") {
+    return (
+      <div className={cx(row, "ps-9 text-body-2-regular")}>
+        <input autoFocus defaultValue={label} aria-label="Thread name" dir="auto" onBlur={() => setMode("idle")}
+          className="min-w-0 flex-1 bg-transparent text-text-primary outline-none"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setMode("idle");
+            if (e.key !== "Enter") return;
+            const v = e.currentTarget.value.trim();
+            setMode("idle");
+            if (v && v !== label) onRename(v);
+          }} />
+      </div>
+    );
+  }
+  if (mode === "delete") {
+    return (
+      <div role="group" aria-label="Delete thread?" className={cx(row, "ps-9 text-body-2-regular text-text-primary")}>
+        <span className="min-w-0 flex-1 truncate" dir="auto">Delete “{label}”?</span>
+        <button type="button" autoFocus className="shrink-0 rounded-md px-1.5 text-text-error-primary hover:bg-background-secondary-hover" onClick={onDelete}>Delete</button>
+        <button type="button" className="shrink-0 rounded-md px-1.5 hover:bg-background-secondary-hover" onClick={() => setMode("idle")}>Keep</button>
+      </div>
+    );
+  }
+  return (
+    <div className="group relative flex items-center">
+      <button type="button" onClick={onOpen} title={t.cwd}
+        className={cx(row, "ps-9 text-body-2-regular", active
+          ? "bg-background-tertiary-default text-text-primary" : "text-text-secondary hover:bg-background-secondary-hover")}>
+        <span className="min-w-0 flex-1 truncate" dir="auto">{label}</span>
+        {busy || asking
+          ? <StatusDot color={asking ? "yellow" : "green"} aria-label={asking ? "Needs approval" : "Running"} />
+          : <span className="shrink-0 text-caption-1-regular text-text-tertiary group-focus-within:hidden group-hover:hidden">{ago(t.updatedAt)}</span>}
+      </button>
+      <span className="absolute end-1 hidden items-center gap-0.5 group-focus-within:flex group-hover:flex">
+        <IconButton icon={RiPencilLine} size="small" aria-label={`Rename ${label}`} onClick={() => setMode("rename")} />
+        <IconButton icon={archived ? RiInboxUnarchiveLine : RiArchiveLine} size="small" aria-label={`${archived ? "Restore" : "Archive"} ${label}`} onClick={onArchive} />
+        <IconButton icon={RiDeleteBinLine} size="small" aria-label={`Delete ${label}`} onClick={() => setMode("delete")} />
+      </span>
+    </div>
   );
 }
 

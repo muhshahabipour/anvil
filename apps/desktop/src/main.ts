@@ -276,9 +276,23 @@ async function downloadUpdate() {
 ipcMain.handle("update-get", () => update);
 ipcMain.handle("update-check", () => checkUpdate());
 ipcMain.handle("update-download", () => downloadUpdate());
-ipcMain.handle("update-install", () => {
+ipcMain.handle("update-install", async () => {
   if (FAKE_UPDATE) return void ((globalThis as { installed?: boolean }).installed = true);
-  setImmediate(() => autoUpdater.quitAndInstall());
+  // The installer cannot replace Anvil.exe while any process of it lives: the engine runs from the same exe
+  // (ELECTRON_RUN_AS_NODE) and the browser window is hidden rather than closed. Stop both first, then install
+  // silently and start the new version ourselves (the default leaves the app closed).
+  stopping = true;
+  rmSync(ENDPOINT, { force: true });
+  browserWin?.destroy();
+  const old = core;
+  core = null;
+  if (old && old.exitCode === null) {
+    const gone = new Promise((r) => old.once("exit", r));
+    old.stdin?.end();
+    await Promise.race([gone, wait(3000)]);
+    old.kill();
+  }
+  setImmediate(() => autoUpdater.quitAndInstall(true, true));
 });
 ipcMain.handle("update-release", () => shell.openExternal(RELEASES));
 app.on("window-all-closed", () => app.quit());
