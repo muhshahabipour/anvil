@@ -131,9 +131,9 @@ export function App({ bridge }: { bridge: Bridge }) {
     return off;
   }, [rpc]);
 
-  /** `project`: pick a folder first; otherwise a chat with no project (the core makes it a private folder). */
-  async function newThread(project = true) {
-    const cwd = project ? await bridge.pickFolder() : undefined;
+  /** `project`: true picks a folder first, a path starts in that folder, false is a chat with no project (the core makes it a private folder). */
+  async function newThread(project: boolean | string = true) {
+    const cwd = typeof project === "string" ? project : project ? await bridge.pickFolder() : undefined;
     if (project && !cwd) return;
     try {
       const { thread } = await rpc.request("thread/start", { ...(cwd ? { cwd } : {}), worktree: isolate && !!cwd });
@@ -221,7 +221,7 @@ export function App({ bridge }: { bridge: Bridge }) {
         </div>
 
         <Sidebar bridge={bridge} threads={threads} openId={open?.thread.id} running={running} asking={asking} settingsOpen={settings.open} hasConfig={hasConfig}
-          onNew={() => void newThread()} onOpen={(id) => void openThread(id)} onSettings={toggleSettings} />
+          onNew={() => void newThread()} onNewIn={(dir) => void newThread(dir === CHATS ? false : dir)} onOpen={(id) => void openThread(id)} onSettings={toggleSettings} />
 
         <main className="flex min-h-0 min-w-0 flex-1 gap-2 md:py-2 md:pe-2">
           <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background-primary-default md:rounded-3xl md:border md:border-border-button-default">
@@ -317,9 +317,9 @@ const CHATS = "\0chats";
 const isChat = (cwd: string) => /[\\/]chats[\\/]th_[^\\/]+$/.test(cwd);
 
 /** Threads grouped by project folder, newest first, like an editor's explorer. */
-function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasConfig, onNew, onOpen, onSettings }: {
+function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasConfig, onNew, onNewIn, onOpen, onSettings }: {
   bridge: Bridge; threads: ThreadSummary[]; openId?: string; running: Record<string, string>; asking: Set<string>; settingsOpen: boolean; hasConfig: boolean;
-  onNew: () => void; onOpen: (id: string) => void; onSettings: () => void;
+  onNew: () => void; onNewIn: (dir: string) => void; onOpen: (id: string) => void; onSettings: () => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const upd = useUpdate(bridge);
@@ -349,13 +349,17 @@ function Sidebar({ bridge, threads, openId, running, asking, settingsOpen, hasCo
           const shut = collapsed.has(dir);
           return (
             <div key={dir} className="flex flex-col gap-0.5">
+              <div className="flex items-center gap-1">
               <button type="button" aria-expanded={!shut} title={dir}
                 onClick={() => setCollapsed((c) => { const n = new Set(c); if (shut) n.delete(dir); else n.add(dir); return n; })}
-                className={cx(row, "text-body-medium text-text-primary hover:bg-background-secondary-hover")}>
+                className={cx(row, "min-w-0 flex-1 text-body-medium text-text-primary hover:bg-background-secondary-hover")}>
                 {shut ? <RiFolderLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />
                   : <RiFolderOpenLine className="size-4 shrink-0 text-foreground-icon-secondary" aria-hidden />}
                 <span className="truncate">{dir === CHATS ? "Chats" : folderName(dir)}</span>
               </button>
+              <IconButton icon={RiAddLine} size="small" className="shrink-0" disabled={!hasConfig}
+                aria-label={`New thread in ${dir === CHATS ? "Chats" : folderName(dir)}`} onClick={() => onNewIn(dir)} />
+              </div>
               {!shut && list.map((t) => (
                 <button key={t.id} type="button" onClick={() => onOpen(t.id)} title={t.cwd}
                   className={cx(row, "ps-9 text-body-2-regular", t.id === openId
