@@ -363,6 +363,7 @@ test("no project: chat without a folder, skills listed in Settings", { timeout: 
   await page.getByRole("button", { name: /^Archived \(1\)/ }).click();
   await page.getByRole("button", { name: /^Renamed chat( now| \d+[mhd])?$/ }).hover();
   await page.getByRole("button", { name: "Restore Renamed chat" }).click();
+  await page.getByRole("button", { name: /^Archived \(/ }).waitFor({ state: "detached" }); // it left the archive before we aim at it again
   await page.getByRole("button", { name: /^Renamed chat( now| \d+[mhd])?$/ }).hover();
   await page.getByRole("button", { name: "Delete Renamed chat" }).click();
   await page.getByRole("group", { name: "Delete thread?" }).getByRole("button", { name: "Delete", exact: true }).click();
@@ -411,4 +412,42 @@ test("built-in browser: the agent opens a page in the app's own browser window",
   await win.getByRole("heading", { name: "Hello from the site" }).waitFor();
   assert.equal(await win.title(), "Demo site");
   await page.screenshot({ path: join(SHOTS, "16-browser-used.png") });
+});
+
+test("attachments: pick an image and a text file, preview them, send, see the image in the thread", { timeout: 60_000 }, async (t) => {
+  const { writeFileSync } = await import("node:fs");
+  const fp = await startFakeProvider({ script: [{ text: "I see them." }] });
+  t.after(() => fp.close());
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  writeFileSync(join(home, "config.toml"), `model_provider = "f"\nmodel = "fake-model"\n[model_providers.f]\nname = "Fake"\nbase_url = "${fp.url}"\nwire_api = "chat"\n`);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.close());
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1240, height: 820 });
+
+  await page.getByRole("button", { name: "Chat without a project" }).click();
+  await page.getByRole("button", { name: "Attach files" }).waitFor();
+  const input = page.locator('input[type="file"]');
+  await input.setInputFiles([
+    { name: "shot.png", mimeType: "image/png", buffer: png },
+    { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("remember the milk\n") },
+  ]);
+  await page.getByRole("img", { name: "shot.png" }).waitFor(); // the preview
+  await page.getByText("notes.txt").waitFor();
+  await page.screenshot({ path: join(SHOTS, "15-attachments.png") });
+
+  // A binary that is not an image is refused with a reason, and nothing is added.
+  await input.setInputFiles([{ name: "tool.bin", mimeType: "application/octet-stream", buffer: Buffer.from([1, 0, 2, 0]) }]);
+  await page.getByRole("alert").getByText(/not a text file/).waitFor();
+  await page.getByRole("button", { name: "Remove notes.txt" }).click();
+
+  // Send with the image only: the text is optional, the thread shows the picture.
+  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByText("I see them.").waitFor();
+  await page.getByRole("img", { name: "shot.png" }).waitFor();
+  await page.getByRole("button", { name: "Remove shot.png" }).waitFor({ state: "detached" }); // the composer was cleared
 });

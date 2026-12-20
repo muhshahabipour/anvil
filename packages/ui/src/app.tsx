@@ -1,9 +1,9 @@
 import type { ApprovalDecision, Item, ThreadSummary, TokenUsage, UserInput } from "@anvil/protocol";
 import {
-  RiAddLine, RiArchiveLine, RiArrowGoBackLine, RiChat3Line, RiDeleteBinLine, RiInboxUnarchiveLine, RiPencilLine, RiArrowRightSLine, RiArrowUpLine, RiCloseLine, RiFileTextLine, RiFolderLine, RiFolderOpenLine,
+  RiAddLine, RiArchiveLine, RiAttachmentLine, RiArrowGoBackLine, RiChat3Line, RiDeleteBinLine, RiInboxUnarchiveLine, RiPencilLine, RiArrowRightSLine, RiArrowUpLine, RiCloseLine, RiFileTextLine, RiFolderLine, RiFolderOpenLine,
   RiGitBranchLine, RiGitCommitLine, RiGitMergeLine, RiGitPullRequestLine, RiLayoutRightLine, RiSettings3Line, RiSparkling2Line, RiStopFill,
 } from "@remixicon/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AgentThinking } from "@/components/application/agent-thinking/agent-thinking";
 import { ComposerLoader } from "@/components/application/composer-loader/composer-loader";
 import { Chip } from "@/components/base/badges/chip";
@@ -166,10 +166,11 @@ export function App({ bridge }: { bridge: Bridge }) {
     setBanner(undefined);
   }
 
-  async function send(text: string, withEditor: boolean) {
+  async function send(text: string, withEditor: boolean, attached: Attached[] = []) {
     if (!open) return;
     // "@path" tokens attach files; the active editor (VS Code) attaches its file and selection.
     const files: UserInput[] = [...text.matchAll(/(?:^|\s)@([^\s]+)/g)].map((m) => ({ type: "file", path: m[1]! }));
+    files.push(...attached.map((f): UserInput => ({ type: f.kind, path: f.path })));
     if (withEditor && editor) {
       const s = editor.selection;
       if (s) text += `\n\nSelected lines ${s.startLine}-${s.endLine} of ${editor.label}:\n\`\`\`\n${s.text}\n\`\`\``;
@@ -219,7 +220,7 @@ export function App({ bridge }: { bridge: Bridge }) {
   const asking = new Set(approvals.map((a) => a.req.params.threadId));
 
   return (
-    <HostContext.Provider value={{ bridge, cwd: open?.thread.cwd, sidePanel }}>
+    <HostContext.Provider value={{ bridge, rpc, cwd: open?.thread.cwd, sidePanel }}>
       <div className="flex h-full flex-col bg-background-full text-text-primary md:flex-row">
         {/* Narrow hosts (the VS Code side panel): threads and settings live in a top bar. */}
         <div className="flex items-center gap-2 border-b border-separator-border p-2 md:hidden">
@@ -621,8 +622,11 @@ function ApprovalCard({ p }: { p: Pending }) {
   );
 }
 
+type Attached = { path: string; kind: "image" | "file"; name: string; size: number; preview?: string };
+const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
 function Composer({ busy, onSend, onStop, mode, setMode, ctx, editor, prefill, model, folder, branch }: {
-  busy: boolean; onSend: (t: string, withEditor: boolean) => Promise<boolean | undefined>; onStop: () => void;
+  busy: boolean; onSend: (t: string, withEditor: boolean, attached: Attached[]) => Promise<boolean | undefined>; onStop: () => void;
   mode: Mode; setMode: (m: Mode) => void; ctx?: number; editor?: EditorContext; prefill?: { text: string; n: number };
   model: string; folder: string; branch?: string;
 }) {
@@ -635,17 +639,46 @@ function Composer({ busy, onSend, onStop, mode, setMode, ctx, editor, prefill, m
     box.current?.focus();
   }, [prefill]);
   const withEditor = !!editor && skipEditor !== editor;
+  const [attached, setAttached] = useState<Attached[]>([]);
+  const [problem, setProblem] = useState("");
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const { rpc } = useContext(HostContext);
+  const canSend = !!(text.trim() || attached.length);
   const submit = async () => {
-    if (!text.trim() || busy) return;
-    if (await onSend(text.trim(), withEditor)) {
+    if (!canSend || busy) return;
+    if (await onSend(text.trim() || "See the attached file.", withEditor, attached)) {
       setText("");
+      setAttached([]);
       remember("draft", "");
+    }
+  };
+  /** Files from the picker, a drop or a paste: saved by the core, shown as a preview until the message is sent. */
+  const attach = async (files: File[]) => {
+    setProblem("");
+    for (const f of files) {
+      try {
+        const url = await new Promise<string>((ok, no) => {
+          const r = new FileReader();
+          r.onload = () => ok(String(r.result));
+          r.onerror = () => no(new Error(`cannot read ${f.name}`));
+          r.readAsDataURL(f);
+        });
+        const saved = await rpc!.request("attachment/save", { name: f.name || "pasted-image.png", data: url.slice(url.indexOf(",") + 1) });
+        setAttached((a) => [...a, { ...saved, name: f.name || "pasted-image.png", size: f.size, preview: saved.kind === "image" ? url : undefined }]);
+      } catch (e) {
+        setProblem((e as Error).message);
+      }
     }
   };
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
       <ComposerLoader active={busy} radius={24}>
-        <div className="flex flex-col rounded-3xl border border-border-button-default shadow-xs transition-colors focus-within:border-border-button-active">
+        <div className={cx("flex flex-col rounded-3xl border shadow-xs transition-colors focus-within:border-border-button-active",
+          over ? "border-border-button-active bg-background-secondary-hover" : "border-border-button-default")}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) (e.preventDefault(), setOver(true)); }}
+          onDragLeave={() => setOver(false)}
+          onDrop={(e) => { setOver(false); if (e.dataTransfer.files.length) (e.preventDefault(), void attach([...e.dataTransfer.files])); }}>
           {editor && (
             <div className="flex px-3 pt-2">
               {withEditor ? (
@@ -659,13 +692,33 @@ function Composer({ busy, onSend, onStop, mode, setMode, ctx, editor, prefill, m
               )}
             </div>
           )}
+          {(attached.length > 0 || problem) && (
+            <div className="flex flex-wrap items-center gap-2 px-3 pt-2" aria-label="Attachments">
+              {attached.map((f, i) => (
+                <span key={f.path} title={`${f.name} (${fmtSize(f.size)})`}
+                  className="group relative flex h-12 items-center gap-2 overflow-hidden rounded-xl border border-border-button-default bg-background-secondary-default pe-7 text-caption-1-medium text-text-secondary">
+                  {f.preview ? <img src={f.preview} alt={f.name} className="size-12 object-cover" />
+                    : <RiFileTextLine className="ms-3 size-5 shrink-0 text-foreground-icon-secondary" aria-hidden />}
+                  <span className={cx("max-w-32 truncate", !f.preview && "pe-1")}>{f.name}</span>
+                  <IconButton icon={RiCloseLine} size="small" className="absolute end-0.5 top-0.5 size-5" aria-label={`Remove ${f.name}`}
+                    onClick={() => setAttached((a) => a.filter((_, k) => k !== i))} />
+                </span>
+              ))}
+              {problem && <span role="alert" className="text-caption-1-medium text-text-error-primary">{problem}</span>}
+            </div>
+          )}
           {/* One slim row: the text grows the bar taller; the model and send button stay at its bottom right. */}
           <div className="@container flex items-end gap-2 px-2 py-1.5">
+            <input ref={picker} type="file" multiple hidden aria-label="Attach files" onChange={(e) => { void attach([...(e.target.files ?? [])]); e.target.value = ""; }} />
+            <div className="flex h-8 shrink-0 items-center">
+              <IconButton icon={RiAttachmentLine} size="small" aria-label="Attach files" onClick={() => picker.current?.click()} />
+            </div>
             <div className="min-w-0 flex-1">
               <TextareaBase ref={box} aria-label="Message" dir="auto" value={text} rows={1} autoResize maxRows={10}
                 fieldClassName="bg-transparent shadow-none ring-0 p-0 ps-2 py-1.5"
                 placeholder={busy ? "Working… (Esc to stop)" : "Ask for a change…"}
                 onChange={(e) => (setText(e.target.value), remember("draft", e.target.value))}
+                onPaste={(e) => { const f = [...e.clipboardData.files]; if (f.length) (e.preventDefault(), void attach(f)); }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), void submit());
                   if (e.key === "Escape" && busy) onStop();
@@ -678,7 +731,7 @@ function Composer({ busy, onSend, onStop, mode, setMode, ctx, editor, prefill, m
               </Chip>
               {busy ? <Button variant="secondary" size="small" iconOnly leadingIcon={RiStopFill} aria-label="Stop" className="rounded-full" onClick={onStop} />
                 : <Button variant="primary" size="small" iconOnly leadingIcon={RiArrowUpLine} aria-label="Send" className="rounded-full"
-                  onClick={() => void submit()} disabled={!text.trim()} />}
+                  onClick={() => void submit()} disabled={!canSend} />}
             </div>
           </div>
         </div>
