@@ -5,8 +5,10 @@ import {
   type Params, type Result,
 } from "@anvil/protocol";
 import { existsSync, statSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
+import { randomBytes } from "node:crypto";
 import { runTurn, Thread, type ApprovalRequest } from "./agent.ts";
 import { loadConfig, resolveModel, resolveSecret, stringifyConfig } from "./config.ts";
 import { findSkills } from "./context.ts";
@@ -21,6 +23,9 @@ import type { Emit } from "./types.ts";
 type Overrides = Partial<Pick<Params<"thread/start">, "profile" | "model" | "reasoningEffort" | "sandboxMode" | "approvalPolicy">>;
 type Live = { thread: Thread; overrides: Overrides; running?: { turnId: string; ac: AbortController } };
 type Handlers = { [M in ClientMethod]?: (p: Params<M>) => Promise<Result<M>> };
+
+const MAX_ATTACHMENT = 10_000_000;
+const IMAGE_MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp" };
 
 export class AppServer {
   private cfg: Config | null = null;
@@ -170,6 +175,25 @@ export class AppServer {
     },
 
     "thread/list": async (p) => ({ threads: this.store.list(p) }),
+
+    "attachment/save": async ({ name, data }) => {
+      const buf = Buffer.from(data, "base64");
+      if (!buf.length || buf.length > MAX_ATTACHMENT) throw new Error(`attachments must be 1 byte to ${MAX_ATTACHMENT / 1e6} MB`);
+      const file = basename(name).replace(/[^\p{L}\p{N}._ -]/gu, "_").slice(0, 120) || "file";
+      const kind = IMAGE_MIME[extname(file).toLowerCase()] ? "image" : "file";
+      if (kind === "file" && buf.subarray(0, 8192).includes(0)) throw new Error(`${file} is not a text file; attach an image (png, jpg, gif, webp) or a text file`);
+      const path = join(this.opts.dataDir, "uploads", randomBytes(6).toString("hex"), file);
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, buf);
+      return { path, kind };
+    },
+
+    "attachment/read": async ({ path }) => {
+      const mime = IMAGE_MIME[extname(path).toLowerCase()];
+      const rel = relative(join(this.opts.dataDir, "uploads"), resolve(path));
+      if (!mime || rel.startsWith("..") || resolve(rel) === rel) throw new Error("not an attachment");
+      return { dataUrl: `data:${mime};base64,${(await readFile(resolve(path))).toString("base64")}` };
+    },
 
     "thread/rename": async ({ threadId, title }) => {
       const l = this.liveThread(threadId);

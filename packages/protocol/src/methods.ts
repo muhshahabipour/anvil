@@ -76,6 +76,10 @@ export const clientRequests = {
     result: z.object({ threads: z.array(ThreadSummary), nextCursor: z.string().optional() }),
   },
   "thread/archive": { params: z.object({ threadId, archived: z.boolean().default(true) }), result: empty },
+  /** A file the user attached in the composer (bytes as base64): kept under the data folder, returned as a path to send as input. */
+  "attachment/save": { params: z.object({ name: z.string().min(1).max(255), data: z.string().min(1) }), result: z.object({ path: z.string(), kind: z.enum(["image", "file"]) }) },
+  /** A saved image as a data: URL, for the thumbnail in the thread. Only files under the attachments folder. */
+  "attachment/read": { params: z.object({ path: z.string().min(1) }), result: z.object({ dataUrl: z.string() }) },
   "thread/rename": { params: z.object({ threadId, title: z.string().trim().min(1).max(200) }), result: empty },
   /** Removes the thread's history for good (not the project's files; a chat without a project loses its private folder too). */
   "thread/delete": { params: z.object({ threadId }), result: empty },

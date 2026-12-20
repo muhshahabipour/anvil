@@ -48,7 +48,7 @@ export interface Bridge {
 export type EditorContext = { path: string; label: string; selection?: { text: string; startLine: number; endLine: number } };
 
 /** Lets deep components (diffs) reach the host and the open thread's folder. */
-export const HostContext = createContext<{ bridge?: Bridge; cwd?: string; sidePanel?: boolean }>({});
+export const HostContext = createContext<{ bridge?: Bridge; rpc?: Rpc; cwd?: string; sidePanel?: boolean }>({});
 
 export type ApprovalRequest =
   | { method: "approval/exec"; params: ServerParams<"approval/exec"> }

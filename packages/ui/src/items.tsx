@@ -4,7 +4,7 @@ import type { FileChange, Item } from "@anvil/protocol";
 import {
   RiArrowDownSLine, RiCheckboxBlankCircleLine, RiCheckboxCircleFill, RiExternalLinkLine, RiPlugLine, RiTerminalBoxLine,
 } from "@remixicon/react";
-import { useContext, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { AgentThinking } from "@/components/application/agent-thinking/agent-thinking";
 import { Chip, type ChipColor } from "@/components/base/badges/chip";
 import { LinkButton } from "@/components/base/buttons/link-button";
@@ -106,6 +106,20 @@ function Reasoning({ text, live }: { text: string; live: boolean }) {
   );
 }
 
+/** An image the user attached: its thumbnail (read back from the attachments folder), or a name chip when that is not possible. */
+function AttachedImage({ path }: { path: string }) {
+  const { rpc } = useContext(HostContext);
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    rpc?.request("attachment/read", { path }).then((r) => live && setUrl(r.dataUrl), () => {});
+    return () => { live = false; };
+  }, [rpc, path]);
+  return url
+    ? <img src={url} alt={fileName(path)} title={fileName(path)} className="max-h-60 max-w-full self-start rounded-xl object-contain" />
+    : <Chip color="soft" variant="subtle" className="self-start font-mono" title={path}>{fileName(path)}</Chip>;
+}
+
 export function ItemView({ item, live }: { item: Item; live: boolean }) {
   switch (item.type) {
     case "userMessage":
@@ -113,6 +127,7 @@ export function ItemView({ item, live }: { item: Item; live: boolean }) {
         <div className="flex max-w-[85%] flex-col gap-2 self-end rounded-2xl rounded-ee-md bg-background-tertiary-default px-4 py-3 text-body-regular text-text-primary" dir="auto">
           {item.input.map((i, k) => i.type === "text"
             ? <p key={k} className="whitespace-pre-wrap">{i.text}</p>
+            : i.type === "image" ? <AttachedImage key={k} path={i.path} />
             : <Chip key={k} color="soft" variant="subtle" className="self-start font-mono" title={i.path}>@{fileName(i.path)}</Chip>)}
         </div>
       );

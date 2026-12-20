@@ -46,7 +46,7 @@ Press **Save**, then **Test connection**. It must say *tool calling yes*: models
 ## 3. Work with the agent
 
 1. **New thread** → pick the project folder. Tick *Work in a separate git worktree* to give the thread its own branch.
-2. Describe the change. `@path/to/file` attaches a file; in VS Code the open file (and selection) is attached automatically.
+2. Describe the change. `@path/to/file` attaches a file; the paperclip (or drag a file onto the box, or paste a screenshot) attaches an image or a text file up to 10 MB and shows a preview first; in VS Code the open file (and selection) is attached automatically.
 3. Watch the plan, commands and file diffs appear. **Stop** (or Esc) interrupts at any time.
 4. Under each finished reply is a **Copy** button (the reply as markdown); every code block has its own. File paths like
    `src/app.ts:42` in a reply open that file, and web links open in the browser.
