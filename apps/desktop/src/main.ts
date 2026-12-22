@@ -145,7 +145,12 @@ function createWindow() {
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
-  win.on("closed", () => (win = null));
+  win.on("closed", () => {
+    win = null;
+    // The hidden browser window keeps "all windows closed" from ever happening, so the app would live on, invisible, and
+    // the next launch would hit the single-instance lock and exit at once (Windows: it "opens once, then never again").
+    app.quit();
+  });
 }
 
 ipcMain.on("rpc", (_e, msg: unknown) => {
@@ -202,8 +207,10 @@ ipcMain.handle("set-secret", async (_e, name: unknown, value: unknown) => {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => {
-  if (win?.isMinimized()) win.restore();
-  win?.focus();
+  if (!win) return createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
 });
 app.whenReady().then(() => {
   if (!existsSync(SERVER)) throw new Error(`missing ${SERVER}; run the build first`);

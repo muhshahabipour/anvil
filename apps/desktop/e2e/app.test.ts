@@ -451,3 +451,18 @@ test("attachments: pick an image and a text file, preview them, send, see the im
   await page.getByRole("img", { name: "shot.png" }).waitFor();
   await page.getByRole("button", { name: "Remove shot.png" }).waitFor({ state: "detached" }); // the composer was cleared
 });
+
+test("closing the window quits the app (the hidden browser window must not keep it alive)", { timeout: 60_000 }, async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "anvil-e2e-home-"));
+  const app = await _electron.launch({
+    executablePath: createRequire(import.meta.url)("electron") as unknown as string,
+    args: [APP], env: { ...process.env, ANVIL_HOME: home } as Record<string, string>,
+  });
+  t.after(() => app.process().kill());
+  const page = await app.firstWindow();
+  await page.getByRole("heading", { name: "Model provider", exact: true }).waitFor();
+  await page.waitForTimeout(2500); // let the built-in browser window exist
+  const exited = new Promise<void>((ok) => app.process().once("exit", () => ok()));
+  await page.close();
+  await Promise.race([exited, new Promise((_, no) => setTimeout(() => no(new Error("the app is still running after its window closed")), 10_000))]);
+});
