@@ -54,7 +54,10 @@ old `.tgz` install). Your settings and history are kept; they are not part of th
 
 The desktop app updates itself from Releases. All of them use the same settings and history.
 
-**New in [v0.1.10](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.10)**: attach images and text files in the composer
+**New in [v0.1.11](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.11)**: closing the window now quits the app (on Windows it
+stayed running invisibly, so the next launch opened nothing).
+
+**In [v0.1.10](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.10)**: attach images and text files in the composer
 (paperclip, drag and drop, paste) with a preview before sending.
 
 **In [v0.1.9](https://github.com/muhshahabipour/anvil/releases/tag/v0.1.9)**: rename, archive and delete threads from the
